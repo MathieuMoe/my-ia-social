@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-foreach ( array( 'settings', 'ai', 'db', 'network', 'accounts', 'posts', 'links', 'metrics', 'studio', 'advisor', 'license', 'updater', 'rest', 'admin' ) as $myias_f ) {
+foreach ( array( 'settings', 'ai', 'db', 'network', 'accounts', 'posts', 'links', 'metrics', 'studio', 'advisor', 'license', 'updater', 'rest', 'admin', 'pdf', 'mcp', 'agency' ) as $myias_f ) {
 	require_once MYIAS_DIR . 'includes/class-myias-' . $myias_f . '.php';
 }
 foreach ( glob( MYIAS_DIR . 'includes/networks/class-myias-net-*.php' ) as $myias_f ) {
@@ -52,6 +52,8 @@ add_action( 'plugins_loaded', function () {
 	MYIAS_License::init();
 	MYIAS_Updater::init();
 	MYIAS_REST::init();
+	MYIAS_MCP::init();
+	MYIAS_Agency::init();
 	if ( is_admin() ) {
 		MYIAS_Admin::init();
 	}

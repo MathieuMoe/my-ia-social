@@ -1,5 +1,15 @@
 # Journal des versions — MyIASocial
 
+## 1.1.0 — 10 décembre 2026
+
+Outils pour agences (Pro).
+
+- **Validation client** : lien secret (30 jours) à envoyer ; le client valide ou demande une modification, sans compte. Rien ne part sans son accord.
+- **Rapport mensuel PDF** à vos couleurs, téléchargeable, envoi automatique facultatif.
+- **Équipe** : page et liens personnels par collaborateur ; clics, ventes et chiffre d’affaires de chacun.
+- **Claude et ChatGPT** : connecteur MCP (`/wp-json/myiasocial/v1/mcp`), trois niveaux de droits, jamais de publication immédiate ni de suppression.
+- **Serveur de connexion propre** : adresse réglable ; la clé de licence n’est jamais envoyée à un autre serveur que mam-com.com.
+
 ## 1.0.0 — 10 décembre 2026
 
 Première version.

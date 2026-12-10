@@ -10,7 +10,7 @@ class MYIAS_Admin {
 
 	/** Pages : slug => array(titre, icône dashicons, groupe, aide). */
 	public static function pages() {
-		return array(
+		return apply_filters( 'myias_pages', array(
 			'dashboard'   => array( 'Tableau de bord', 'dashicons-dashboard', 'Pilotage', 'Vos résultats, la publication express et les prochaines étapes.' ),
 			'advisor'     => array( 'Conseiller IA', 'dashicons-lightbulb', 'Pilotage', 'Le bilan de vos réseaux et un plan d’actions concret pour gagner en visibilité et en ventes.' ),
 			'studio'      => array( 'Créer une publication', 'dashicons-edit-large', 'Créer', 'L’IA rédige à partir de vos articles, pages et produits, adaptée à chaque réseau.' ),
@@ -24,7 +24,7 @@ class MYIAS_Admin {
 			'brand'       => array( 'Marque et ton', 'dashicons-megaphone', 'Configurer', 'Ce que l’IA doit savoir de votre entreprise pour écrire comme vous.' ),
 			'settings'    => array( 'Réglages', 'dashicons-admin-generic', 'Configurer', 'IA, automatisations, créneaux de publication, suivi des ventes et rapports.' ),
 			'license'     => array( 'Licence', 'dashicons-awards', 'Configurer', 'Formule Pro et mises à jour.' ),
-		);
+		) );
 	}
 
 	public static function init() {
@@ -51,7 +51,7 @@ class MYIAS_Admin {
 		$cap = apply_filters( 'myias_capability', 'edit_others_posts' );
 		add_menu_page( 'MyIASocial', 'MyIASocial', $cap, 'myiasocial', array( __CLASS__, 'render' ), 'dashicons-share-alt', 26 );
 		foreach ( self::pages() as $slug => $p ) {
-			$need = in_array( $slug, array( 'networks', 'settings', 'license', 'brand' ), true ) ? 'manage_options' : $cap;
+			$need = in_array( $slug, array( 'networks', 'settings', 'license', 'brand', 'agency', 'aiaccess' ), true ) ? 'manage_options' : $cap;
 			add_submenu_page( 'myiasocial', $p[0] . ' — MyIASocial', $p[0], $need, self::slug( $slug ), array( __CLASS__, 'render' ) );
 		}
 	}
@@ -118,7 +118,11 @@ class MYIAS_Admin {
 		if ( ! MYIAS_AI::chain( true ) && ! in_array( $page, array( 'settings', 'license', 'networks' ), true ) ) {
 			echo '<div class="myias-notice is-warn">Aucune IA connectée : ajoutez une clé gratuite (Google Gemini ou Groq) dans <a href="' . esc_url( self::url( 'settings' ) ) . '#ai">Réglages → IA</a> pour que MyIASocial rédige et conseille.</div>';
 		}
-		call_user_func( array( __CLASS__, 'page_' . $page ) );
+		if ( has_action( 'myias_page_' . $page ) ) {
+			do_action( 'myias_page_' . $page );
+		} else {
+			call_user_func( array( __CLASS__, 'page_' . $page ) );
+		}
 		echo '</main></div></div>';
 	}
 
@@ -132,7 +136,7 @@ class MYIAS_Admin {
 	private static function side( $current ) {
 		$groups = array();
 		foreach ( self::pages() as $slug => $p ) {
-			if ( in_array( $slug, array( 'networks', 'settings', 'license', 'brand' ), true ) && ! current_user_can( 'manage_options' ) ) {
+			if ( in_array( $slug, array( 'networks', 'settings', 'license', 'brand', 'agency', 'aiaccess' ), true ) && ! current_user_can( 'manage_options' ) ) {
 				continue;
 			}
 			$groups[ $p[2] ][ $slug ] = $p;
@@ -919,6 +923,8 @@ class MYIAS_Admin {
 			array( 'Conseiller IA et plan d’actions mesuré', '—', '✓' ),
 			array( 'Campagnes et ROI', '—', '✓' ),
 			array( 'Brouillons automatiques, recyclage, rapport hebdomadaire', '—', '✓' ),
+			array( 'Validation par le client, rapport PDF mensuel, liens par collaborateur', '—', '✓' ),
+			array( 'Pilotage depuis Claude et ChatGPT', '—', '✓' ),
 		);
 		foreach ( $rows as $r ) {
 			echo '<tr><td>' . esc_html( $r[0] ) . '</td><td>' . esc_html( (string) $r[1] ) . '</td><td><b>' . esc_html( (string) $r[2] ) . '</b></td></tr>';
@@ -930,7 +936,7 @@ class MYIAS_Admin {
 		if ( MYIAS_License::key() ) {
 			echo '<p>Clé : <code>' . esc_html( MYIAS_License::masked() ) . '</code> — ' . ( MYIAS_License::is_valid() ? '<b class="myias-up">valide</b>' : '<b class="myias-down">' . esc_html( (string) ( $s['message'] ?? 'non valide' ) ) . '</b>' ) . ( ! empty( $s['expires_at'] ) ? ' · jusqu’au ' . esc_html( wp_date( 'j F Y', strtotime( $s['expires_at'] ) ) ) : '' ) . '</p><button class="button" name="do" value="check">Vérifier</button> <button class="button" name="do" value="deactivate">Libérer la licence de ce site</button>';
 		} else {
-			echo '<p><input type="text" name="key" class="regular-text" placeholder="MYIAS-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off"> <button class="button button-primary" name="do" value="activate">Activer</button></p><p class="myias-muted">Pas encore de licence ? <a href="https://mam-com.com" target="_blank" rel="noopener">mam-com.com</a></p>';
+			echo '<p><input type="text" name="key" class="regular-text" placeholder="MYIA-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off"> <button class="button button-primary" name="do" value="activate">Activer</button></p><p class="myias-muted">Pas encore de licence ? <a href="https://mam-com.com" target="_blank" rel="noopener">mam-com.com</a></p>';
 		}
 		$d = MYIAS_Updater::diag();
 		echo '<p class="myias-muted">Mises à jour : ' . esc_html( ! empty( $d['version'] ) ? 'dernière version ' . $d['version'] : ( ! empty( $d['error'] ) ? $d['error'] : 'pas encore vérifié' ) ) . '</p></form>';

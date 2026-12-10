@@ -120,7 +120,8 @@ class MYIAS_Relay {
 	}
 
 	public static function server() {
-		$s = defined( 'MYIAS_RELAY_SERVER' ) && MYIAS_RELAY_SERVER ? MYIAS_RELAY_SERVER : self::SERVER;
+		$s = defined( 'MYIAS_RELAY_SERVER' ) && MYIAS_RELAY_SERVER ? MYIAS_RELAY_SERVER : (string) MYIAS_Settings::get( 'relay_server', '' );
+		$s = $s ? $s : self::SERVER;
 		return untrailingslashit( esc_url_raw( $s ) );
 	}
 
@@ -135,7 +136,8 @@ class MYIAS_Relay {
 				'sid'     => hash( 'sha256', MYIAS_Settings::site_secret() ),
 				'site'    => rawurlencode( home_url( '/' ) ),
 				'return'  => rawurlencode( admin_url( 'admin-post.php?action=myias_relay_back' ) ),
-				'key'     => rawurlencode( MYIAS_License::key() ),
+				// La clé de licence n'est envoyée qu'à mam-com.com, jamais à un autre serveur.
+				'key'     => self::SERVER === self::server() ? rawurlencode( MYIAS_License::key() ) : '',
 				'v'       => MYIAS_VERSION,
 				'lang'    => substr( get_user_locale(), 0, 2 ),
 			),

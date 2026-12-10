@@ -171,7 +171,7 @@ class MYIAS_DB {
 
 	public static function uninstall() {
 		global $wpdb;
-		foreach ( array( 'posts', 'accounts', 'links', 'clicks', 'conversions', 'metrics', 'campaigns', 'actions' ) as $t ) {
+		foreach ( array( 'posts', 'accounts', 'links', 'clicks', 'conversions', 'metrics', 'campaigns', 'actions', 'reviews' ) as $t ) {
 			$wpdb->query( 'DROP TABLE IF EXISTS ' . self::t( $t ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		}
 		delete_option( 'myias_db_version' );

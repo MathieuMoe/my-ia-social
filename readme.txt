@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,13 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 1.1.0 =
+* Validation par le client : un lien à envoyer, sans compte WordPress ; le client valide ou demande une modification, rien n’est publié sans son accord.
+* Rapport mensuel PDF à vos couleurs (logo, chiffres clés, réseaux, ventes, retour sur investissement), envoi automatique possible.
+* Équipe : un lien personnel par collaborateur pour relayer les publications ; clics et ventes de chacun.
+* Pilotage depuis Claude et ChatGPT (connecteur MCP) : lecture, brouillons ou programmation.
+* Agences : votre propre serveur de connexion des réseaux.
 
 = 1.0.0 =
 * Première version : rédaction IA depuis le site, publication et programmation sur 13 réseaux, calendrier avec temps forts commerciaux, liens suivis, ventes et contacts attribués, coût et retour sur investissement, score des publications, statistiques, conseiller IA commercial avec mesure de l’effet des actions, campagnes, rapport hebdomadaire, formule gratuite et Pro par clé de licence.
