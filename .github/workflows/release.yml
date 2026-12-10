@@ -1,0 +1,84 @@
+# À placer dans .github/workflows/release.yml
+# Quand on pousse un tag « v1.2.3 » :
+# 1. vérifie que la version du plugin correspond au tag et construit MyIASocial avec tools/build.py ;
+# 2. crée une release GitHub avec myiasocial.zip et le paquet du relais ;
+# 3. envoie myiasocial.zip au serveur de licences : les sites avec une licence valide voient la mise à jour dans Extensions.
+# Réglages GitHub → Secrets and variables → Actions :
+#   secret   LICENCE_RELEASE_SECRET = release_secret de config.php sur le serveur de licences
+#   variable LICENCE_SERVER         = https://licences.mam-com.com
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que la version du plugin correspond au tag
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VERSION=$(grep -m1 -E "^\s*\*\s*Version:" myiasocial.php | sed -E 's/.*Version:\s*//' | tr -d '[:space:]')
+          echo "Tag: $TAG — Version du plugin: $VERSION"
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "::error::La version dans myiasocial.php ($VERSION) ne correspond pas au tag ($TAG)."
+            exit 1
+          fi
+
+      - name: Vérifier la syntaxe PHP
+        run: |
+          find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Construire MyIASocial
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          python3 tools/build.py build
+          mv "build/myiasocial-relay-$VERSION.zip" build/myiasocial-relay.zip
+          ls -la build
+
+      - name: Préparer les notes de version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          { echo "## MyIASocial $VERSION"; echo; awk -v v="= $VERSION =" '$0==v{f=1;next} /^= /{if(f)exit} f' readme.txt | sed 's/^\* /- /'; } > build/notes.md
+          printf '\n---\n📦 **Installation** : `myiasocial.zip` (*Extensions → Ajouter → Téléverser*). Gratuite sans clé ; la clé de licence débloque la formule Pro (MyIASocial → Licence). `myiasocial-relay.zip` : relais à installer sur le serveur de licences. Historique : [CHANGELOG.md](https://github.com/%s/blob/main/CHANGELOG.md)\n' "$GITHUB_REPOSITORY" >> build/notes.md
+
+      - name: Publier la release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MyIASocial ${{ github.ref_name }}
+          body_path: build/notes.md
+          files: |
+            build/myiasocial.zip
+            build/myiasocial-relay.zip
+
+      - name: Envoyer la version au serveur de licences
+        env:
+          SECRET: ${{ secrets.LICENCE_RELEASE_SECRET }}
+          SERVER: ${{ vars.LICENCE_SERVER }}
+        run: |
+          if [ -z "$SECRET" ]; then
+            echo "::warning::Secret LICENCE_RELEASE_SECRET absent : version non envoyée au serveur de licences."
+            exit 0
+          fi
+          SERVER="${SERVER:-https://licences.mam-com.com}"
+          VERSION="${GITHUB_REF_NAME#v}"
+          NOTES=$(awk -v v="= $VERSION =" '$0==v{f=1;next} /^= /{if(f)exit} f' readme.txt)
+          REQ_WP=$(grep -m1 -i "^Requires at least:" readme.txt | sed 's/.*:\s*//' | tr -d '\r')
+          TESTED=$(grep -m1 -i "^Tested up to:" readme.txt | sed 's/.*:\s*//' | tr -d '\r')
+          REQ_PHP=$(grep -m1 -i "^Requires PHP:" readme.txt | sed 's/.*:\s*//' | tr -d '\r')
+          curl -sS --fail-with-body --retry 3 -X POST "$SERVER/api/release" \
+            -H "X-Release-Secret: $SECRET" \
+            --form-string "product=myiasocial" \
+            --form-string "version=$VERSION" \
+            --form-string "changelog=$NOTES" \
+            --form-string "requires_wp=$REQ_WP" \
+            --form-string "tested=$TESTED" \
+            --form-string "requires_php=$REQ_PHP" \
+            -F "file=@build/myiasocial.zip;type=application/zip"

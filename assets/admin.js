@@ -1,0 +1,505 @@
+/* MyIASocial — administration */
+(function () {
+  'use strict';
+  var C = window.MYIAS || {};
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function api(path, method, body) {
+    var url = C.rest + path;
+    // Permaliens simples : l'API est en ?rest_route=… ; les paramètres suivent avec &.
+    if (C.rest.indexOf('?') > -1) { url = C.rest + path.replace('?', '&'); }
+    return fetch(url, {
+      method: method || 'GET',
+      credentials: 'same-origin',
+      headers: { 'X-WP-Nonce': C.nonce, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, message: 'Réponse inattendue du serveur (HTTP ' + r.status + ').' }; });
+    }).catch(function () { return { ok: false, message: 'Connexion au site impossible.' }; });
+  }
+  function busy(btn, on, label) {
+    if (!btn) { return; }
+    if (on) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="myias-spin"></span> ' + (label || 'Patientez…'); }
+    else { btn.disabled = false; if (btn.dataset.label) { btn.innerHTML = btn.dataset.label; } }
+  }
+  function msg(el, text, bad) { if (el) { el.textContent = text || ''; el.className = el.className.replace(/ is-(bad|ok)/g, '') + (text ? (bad ? ' is-bad' : ' is-ok') : ''); } }
+  function netOf(id) { return C.networks[id] || { label: id, color: '#64748b', limit: 2000 }; }
+  function badge(net, size) {
+    var n = netOf(net), letters = { facebook: 'f', instagram: 'IG', threads: '@', linkedin: 'in', google: 'G', pinterest: 'P', x: 'X', tiktok: '♪', youtube: '▶', bluesky: '🦋', mastodon: 'M', telegram: '✈', discord: 'D' };
+    size = size || 22;
+    return '<span class="myias-badge" style="background:' + n.color + ';width:' + size + 'px;height:' + size + 'px;font-size:' + Math.max(9, Math.round(size * 0.45)) + 'px" title="' + esc(n.label) + '">' + (letters[net] || net.charAt(0).toUpperCase()) + '</span>';
+  }
+
+  /* ---------------------------------------------------------------- Choix des comptes */
+  function accountsPicker(box, preset) {
+    if (!box) { return function () { return []; }; }
+    if (!C.accounts.length) { box.innerHTML = '<p class="myias-muted">Aucun compte connecté. <a href="' + C.urls.networks + '">Connecter mes réseaux</a></p>'; return function () { return []; }; }
+    box.innerHTML = C.accounts.map(function (a) {
+      var on = !preset || preset.indexOf(a.network) > -1 || preset.indexOf(String(a.id)) > -1;
+      return '<label class="myias-accchip' + (a.status !== 'ok' ? ' is-off' : '') + '"><input type="checkbox" value="' + a.id + '" data-net="' + a.network + '"' + (on ? ' checked' : '') + '>' + badge(a.network, 20) + '<span>' + esc(a.name) + '</span></label>';
+    }).join('');
+    return function () { return $$('input:checked', box).map(function (i) { return { id: +i.value, network: i.dataset.net }; }); };
+  }
+
+  /* ---------------------------------------------------------------- Médiathèque */
+  function pickMedia(multiple, type, cb) {
+    if (!window.wp || !wp.media) { return; }
+    var f = wp.media({ title: type === 'video' ? 'Choisir une vidéo' : 'Choisir des images', multiple: multiple, library: { type: type || 'image' }, button: { text: 'Utiliser' } });
+    f.on('select', function () { cb(f.state().get('selection').toJSON()); });
+    f.open();
+  }
+
+  /* ---------------------------------------------------------------- Publication express (tableau de bord) */
+  function quick() {
+    var box = $('#myias-quick');
+    if (!box) { return; }
+    var getAcc = accountsPicker($('.myias-accounts', box));
+    var images = [];
+    var ta = $('textarea', box);
+    $('.myias-quick-img', box).addEventListener('click', function () {
+      pickMedia(true, 'image', function (sel) {
+        images = sel.map(function (m) { return m.id; });
+        $('.myias-quick-media', box).innerHTML = sel.map(function (m) { return '<img src="' + esc((m.sizes && m.sizes.thumbnail ? m.sizes.thumbnail.url : m.url)) + '" alt="">'; }).join('');
+      });
+    });
+    $('.myias-quick-ai', box).addEventListener('click', function () {
+      var btn = this, acc = getAcc();
+      if (!ta.value.trim()) { msg($('.myias-quick-msg', box), 'Écrivez d’abord le sujet en quelques mots.', true); return; }
+      var nets = acc.length ? acc.map(function (a) { return a.network; }) : ['facebook'];
+      busy(btn, true, 'L’IA rédige…');
+      api('/generate', 'POST', { source_type: 'idea', idea: ta.value, networks: Array.from(new Set(nets)), goal: 'engagement' }).then(function (r) {
+        busy(btn, false);
+        if (!r.ok) { msg($('.myias-quick-msg', box), r.message, true); return; }
+        box._variants = {};
+        Object.keys(r.variants).forEach(function (n) { box._variants[n] = r.variants[n].text; });
+        ta.value = r.variants[Object.keys(r.variants)[0]].text;
+        msg($('.myias-quick-msg', box), 'Texte adapté à chaque réseau. Vérifiez puis publiez.');
+      });
+    });
+    $('.myias-quick-go', box).addEventListener('click', function () {
+      var btn = this, acc = getAcc();
+      if (!acc.length) { msg($('.myias-quick-msg', box), 'Choisissez au moins un compte.', true); return; }
+      if (!ta.value.trim()) { msg($('.myias-quick-msg', box), 'Le texte est vide.', true); return; }
+      var texts = { all: ta.value };
+      if (box._variants) { Object.keys(box._variants).forEach(function (n) { texts[n] = box._variants[n]; }); texts[acc[0].network] = ta.value; }
+      busy(btn, true);
+      api('/posts', 'POST', { accounts: acc.map(function (a) { return a.id; }), texts: texts, media: { images: images }, link: $('.myias-quick-link', box).value, when: $('.myias-quick-when', box).value, cost_minutes: 3 }).then(function (r) {
+        busy(btn, false);
+        if (!r.ok) { msg($('.myias-quick-msg', box), r.message, true); return; }
+        msg($('.myias-quick-msg', box), r.errors && r.errors.length ? 'Problème : ' + r.errors.join(' ; ') : ({ now: 'Publié !', queue: 'Ajouté à la file : publication au meilleur moment.', draft: 'Brouillon enregistré.' })[$('.myias-quick-when', box).value], r.errors && r.errors.length);
+        if (!(r.errors && r.errors.length)) { ta.value = ''; images = []; $('.myias-quick-media', box).innerHTML = ''; box._variants = null; }
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- Studio */
+  function studio() {
+    var root = $('#myias-studio');
+    if (!root) { return; }
+    var state = { src: 'idea', sourceId: +$('#myias-picked').dataset.id || 0, images: [], video: 0, variants: {}, campaign: +root.dataset.campaign || 0 };
+    var preNet = root.dataset.net ? [root.dataset.net] : null;
+    var getAcc = accountsPicker($('#myias-accounts'), preNet);
+    var edit = root.dataset.edit ? JSON.parse(root.dataset.edit) : null;
+    if ($('#myias-picked').dataset.type) { state.src = $('#myias-picked').dataset.type; }
+
+    function showSrc(k) {
+      state.src = k;
+      $$('.myias-seg button', root).forEach(function (b) { b.classList.toggle('is-on', b.dataset.src === k); });
+      $('.myias-src-idea', root).hidden = k !== 'idea';
+      $('.myias-src-pick', root).hidden = ['post', 'page', 'product'].indexOf(k) < 0;
+      $('.myias-src-url', root).hidden = k !== 'url';
+      if (['post', 'page', 'product'].indexOf(k) > -1) { search(''); }
+    }
+    $$('.myias-seg button', root).forEach(function (b) { b.addEventListener('click', function () { showSrc(b.dataset.src); }); });
+    var timer;
+    function search(q) {
+      api('/search?q=' + encodeURIComponent(q)).then(function (r) {
+        var items = (r.items || []).filter(function (i) { return i.type === state.src; });
+        $('#myias-results').innerHTML = items.length ? items.map(function (i) {
+          return '<button type="button" data-id="' + i.id + '" data-image="' + i.image + '" data-link="' + esc(i.link) + '" data-title="' + esc(i.title) + '" data-thumb="' + esc(i.thumb) + '">' + (i.thumb ? '<img src="' + esc(i.thumb) + '" alt="">' : '<span class="myias-noimg"></span>') + '<span><b>' + esc(i.title) + '</b><small>' + esc(i.date) + '</small></span></button>';
+        }).join('') : '<p class="myias-muted">Aucun résultat.</p>';
+      });
+    }
+    var s = $('#myias-search');
+    if (s) { s.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { search(s.value); }, 300); }); }
+    $('#myias-results').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) { return; }
+      state.sourceId = +b.dataset.id;
+      $('#myias-picked').innerHTML = (b.dataset.thumb ? '<img src="' + esc(b.dataset.thumb) + '" alt="">' : '') + '<b>' + esc(b.dataset.title) + '</b>';
+      $('#myias-link').value = b.dataset.link;
+      if (+b.dataset.image && !state.images.length) { state.images = [{ id: +b.dataset.image, url: b.dataset.thumb }]; renderMedia(); }
+    });
+    showSrc(state.src);
+    if (state.sourceId) { /* source déjà choisie (lien du conseiller) */ }
+
+    function renderMedia() {
+      $('#myias-media-list').innerHTML = state.images.map(function (m, i) { return '<span class="myias-thumb"><img src="' + esc(m.url) + '" alt=""><button type="button" data-i="' + i + '" aria-label="Retirer">×</button></span>'; }).join('') + (state.video ? '<span class="myias-thumb is-video">▶ vidéo<button type="button" data-v="1" aria-label="Retirer">×</button></span>' : '');
+    }
+    $('#myias-media-list').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) { return; }
+      if (b.dataset.v) { state.video = 0; } else { state.images.splice(+b.dataset.i, 1); }
+      renderMedia(); refreshWarnings();
+    });
+    $('#myias-media').addEventListener('click', function () {
+      pickMedia(true, 'image', function (sel) {
+        sel.forEach(function (m) { state.images.push({ id: m.id, url: m.sizes && m.sizes.thumbnail ? m.sizes.thumbnail.url : m.url }); });
+        renderMedia(); refreshWarnings();
+      });
+    });
+    $('#myias-video').addEventListener('click', function () { pickMedia(false, 'video', function (sel) { state.video = sel[0].id; renderMedia(); refreshWarnings(); }); });
+
+    var when = $('#myias-when');
+    when.addEventListener('change', function () { $('.myias-date-wrap', root).hidden = when.value !== 'date'; if (when.value === 'date' && !$('#myias-date').value) { $('#myias-date').value = C.now; } updateSaveLabel(); });
+    function updateSaveLabel() { $('#myias-save').textContent = ({ queue: 'Ajouter à la file', now: 'Publier maintenant', date: 'Programmer', draft: 'Enregistrer le brouillon' })[when.value]; }
+    updateSaveLabel();
+
+    function goal() { var g = $('input[name=goal]:checked', root); return g ? g.value : 'engagement'; }
+
+    function variantCard(net, v) {
+      var n = netOf(net);
+      return '<article class="myias-variant" data-net="' + net + '" style="--net:' + n.color + '"><header>' + badge(net, 24) + '<b>' + esc(n.label) + '</b><span class="myias-count"></span><div class="myias-rw"><button type="button" class="button-link myias-rw-toggle">Retoucher ▾</button><div class="myias-rw-menu" hidden>' +
+        [['hook', 'Accroche plus forte'], ['shorter', 'Plus court'], ['longer', 'Plus développé'], ['sales', 'Plus vendeur'], ['fun', 'Plus léger'], ['pro', 'Plus professionnel'], ['emojis', 'Ajouter des émojis'], ['hashtag', 'Meilleurs #'], ['fix', 'Corriger les fautes'], ['en', 'En anglais'], ['es', 'En espagnol']].map(function (x) { return '<button type="button" data-how="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
+        '</div></div><button type="button" class="button-link myias-vremove" aria-label="Retirer">×</button></header><textarea rows="7">' + esc(v.text || '') + '</textarea>' +
+        ((net === 'pinterest' || net === 'youtube' || net === 'linkedin') ? '<input type="text" class="myias-vtitle" placeholder="Titre" value="' + esc(v.title || '') + '">' : '') +
+        '<p class="myias-warn"></p></article>';
+    }
+    function renderVariants(vars) {
+      var keys = Object.keys(vars);
+      $('#myias-variants').innerHTML = keys.length ? keys.map(function (k) { return variantCard(k, vars[k]); }).join('') : '<p class="myias-empty">Aucun réseau choisi.</p>';
+      $$('.myias-variant textarea', root).forEach(function (t) { t.addEventListener('input', refreshWarnings); });
+      refreshWarnings();
+    }
+    function refreshWarnings() {
+      $$('.myias-variant', root).forEach(function (card) {
+        var n = netOf(card.dataset.net), t = $('textarea', card).value, len = t.length, w = [];
+        $('.myias-count', card).textContent = len + ' / ' + n.limit;
+        $('.myias-count', card).className = 'myias-count' + (len > n.limit ? ' is-bad' : '');
+        if (n.needs === 'image' && !state.images.length && !state.video) { w.push('Une image est obligatoire sur ' + n.label + '.'); }
+        if (n.needs === 'video' && !state.video) { w.push('Une vidéo est obligatoire sur ' + n.label + '.'); }
+        if (len > n.limit) { w.push('Texte trop long : il sera coupé.'); }
+        if (!n.links && $('#myias-link').value) { w.push('Lien non cliquable sur ' + n.label + ' : pensez au « lien en bio ».'); }
+        $('.myias-warn', card).textContent = w.join(' ');
+      });
+    }
+    $('#myias-link').addEventListener('input', refreshWarnings);
+    $('#myias-variants').addEventListener('click', function (e) {
+      var card = e.target.closest('.myias-variant');
+      if (!card) { return; }
+      if (e.target.closest('.myias-vremove')) { card.remove(); return; }
+      if (e.target.closest('.myias-rw-toggle')) { var m = $('.myias-rw-menu', card); m.hidden = !m.hidden; return; }
+      var how = e.target.closest('[data-how]');
+      if (how) {
+        $('.myias-rw-menu', card).hidden = true;
+        var ta = $('textarea', card);
+        ta.classList.add('is-busy');
+        api('/rewrite', 'POST', { text: ta.value, how: how.dataset.how, network: card.dataset.net }).then(function (r) {
+          ta.classList.remove('is-busy');
+          if (r.ok) { ta.value = r.text; refreshWarnings(); } else { $('.myias-warn', card).textContent = r.message; }
+        });
+      }
+    });
+
+    function selectedNets() { return Array.from(new Set(getAcc().map(function (a) { return a.network; }))); }
+
+    $('#myias-gen').addEventListener('click', function () {
+      var btn = this, nets = selectedNets();
+      if (!nets.length) { nets = C.accounts.length ? [] : ['facebook', 'instagram', 'linkedin']; }
+      if (!nets.length) { msg($('.myias-gen-msg', root), 'Cochez au moins un compte.', true); return; }
+      var body = { source_type: state.src, source_id: state.sourceId, url: $('#myias-url').value, idea: $('#myias-idea').value, networks: nets, goal: goal(), tone: $('#myias-tone').value, extra: $('#myias-extra').value };
+      if (state.src === 'idea' && !body.idea.trim()) { msg($('.myias-gen-msg', root), 'Décrivez le sujet en quelques mots.', true); return; }
+      if (['post', 'page', 'product'].indexOf(state.src) > -1 && !state.sourceId) { msg($('.myias-gen-msg', root), 'Choisissez un contenu dans la liste.', true); return; }
+      busy(btn, true, 'L’IA rédige pour ' + nets.length + ' réseau' + (nets.length > 1 ? 'x' : '') + '…');
+      msg($('.myias-gen-msg', root), '');
+      api('/generate', 'POST', body).then(function (r) {
+        busy(btn, false);
+        if (!r.ok) { msg($('.myias-gen-msg', root), r.message, true); return; }
+        state.variants = r.variants;
+        $('.myias-angle', root).textContent = (r.angle ? 'Angle : ' + r.angle : '') + (r.image_tip ? ' — Visuel conseillé : ' + r.image_tip : '');
+        if (r.source && r.source.link && !$('#myias-link').value) { $('#myias-link').value = r.source.link; }
+        if (r.source && r.source.image && !state.images.length) { state.images = [{ id: r.source.image, url: '' }]; renderMedia(); }
+        renderVariants(r.variants);
+        if (C.aiLeft > 0) { C.aiLeft--; aiLeft(); }
+      });
+    });
+    $('#myias-manual').addEventListener('click', function () {
+      var nets = selectedNets(), vars = {};
+      if (!nets.length) { msg($('.myias-gen-msg', root), 'Cochez au moins un compte.', true); return; }
+      var base = $('#myias-idea').value;
+      nets.forEach(function (n) { vars[n] = { text: (state.variants[n] && state.variants[n].text) || base }; });
+      renderVariants(vars);
+    });
+    function aiLeft() { var el = $('.myias-ai-left', root); if (el) { el.textContent = C.aiLeft >= 0 ? C.aiLeft + ' génération(s) d’IA restante(s) ce mois-ci (formule gratuite).' : ''; } }
+    aiLeft();
+
+    // Idées.
+    var ideasBtn = $('#myias-ideas');
+    if (ideasBtn) {
+      ideasBtn.addEventListener('click', function () {
+        busy(ideasBtn, true, 'Recherche d’idées…');
+        api('/ideas', 'POST', {}).then(function (r) {
+          busy(ideasBtn, false);
+          if (!r.ok) { $('#myias-ideas-list').innerHTML = '<p class="is-bad">' + esc(r.message) + '</p>'; return; }
+          $('#myias-ideas-list').innerHTML = '<ul class="myias-idea-list">' + r.ideas.map(function (i) { return '<li><b>' + esc(i.title) + '</b> <small>' + esc((i.format || '') + (i.when ? ' · ' + i.when : '')) + '</small><br><span>' + esc(i.why || '') + '</span> <a href="#" class="myias-use-idea" data-idea="' + esc(i.title) + '" data-goal="' + esc(i.goal || '') + '" data-source="' + (+i.source_id || 0) + '">Utiliser</a></li>'; }).join('') + '</ul>';
+        });
+      });
+    }
+    root.addEventListener('click', function (e) {
+      var a = e.target.closest('.myias-use-idea');
+      if (!a) { return; }
+      e.preventDefault();
+      showSrc('idea');
+      $('#myias-idea').value = a.dataset.idea;
+      var g = $('input[name=goal][value="' + a.dataset.goal + '"]', root);
+      if (g) { g.checked = true; }
+      if (+a.dataset.source) { state.sourceId = +a.dataset.source; $('#myias-extra').value = 'Appuie-toi sur le contenu n° ' + a.dataset.source + ' du site.'; }
+      $('#myias-idea').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    // Enregistrer.
+    $('#myias-save').addEventListener('click', function () {
+      var btn = this, cards = $$('.myias-variant', root), acc = getAcc();
+      if (!cards.length) { msg($('.myias-save-msg', root), 'Rédigez d’abord les publications (IA ou « Écrire moi-même »).', true); return; }
+      var texts = {}, title = '';
+      cards.forEach(function (c) { texts[c.dataset.net] = $('textarea', c).value; var t = $('.myias-vtitle', c); if (t && t.value && !title) { title = t.value; } });
+      var accounts = acc.filter(function (a) { return texts[a.network] !== undefined; }).map(function (a) { return a.id; });
+      if (edit) { accounts = [edit.account]; }
+      if (!accounts.length) { msg($('.myias-save-msg', root), 'Cochez les comptes correspondant aux publications.', true); return; }
+      var w = when.value === 'date' ? $('#myias-date').value.replace('T', ' ') : when.value;
+      var body = {
+        accounts: accounts, texts: texts, media: { images: state.images.map(function (m) { return m.id || m.url; }), video: state.video }, link: $('#myias-link').value, title: title,
+        when: w, source_type: state.src === 'idea' ? (state.sourceId ? 'post' : 'idea') : state.src, source_id: state.sourceId, goal: goal(), campaign_id: +$('#myias-campaign').value,
+        cost_minutes: +$('#myias-cost').value || 0, ad_spend: +$('#myias-ad').value || 0, recycle: $('#myias-recycle').checked ? 1 : 0, ai: Object.keys(state.variants).length ? 1 : 0
+      };
+      busy(btn, true);
+      var req = edit ? api('/posts/' + edit.id, 'POST', { content: texts[edit.network] !== undefined ? texts[edit.network] : texts[Object.keys(texts)[0]], link: body.link, media: { images: body.media.images, video: body.media.video, title: title }, when: w, campaign_id: body.campaign_id, cost_minutes: body.cost_minutes, ad_spend: body.ad_spend, recycle: body.recycle }) : api('/posts', 'POST', body);
+      req.then(function (r) {
+        busy(btn, false);
+        if (!r.ok) { msg($('.myias-save-msg', root), r.message, true); return; }
+        if (r.errors && r.errors.length) { msg($('.myias-save-msg', root), 'Problème : ' + r.errors.join(' ; '), true); return; }
+        msg($('.myias-save-msg', root), ({ queue: 'Ajouté à la file ✓', now: 'Publié ✓', draft: 'Brouillon enregistré ✓' })[w] || 'Programmé ✓');
+        setTimeout(function () { window.location.href = C.urls.calendar; }, 900);
+      });
+    });
+
+    // Modification d'une publication existante.
+    if (edit) {
+      var vars = {}; vars[edit.network] = { text: edit.text, title: (edit.media && edit.media.title) || '' };
+      renderVariants(vars);
+      $('#myias-link').value = edit.link || '';
+      (edit.media.images || []).forEach(function (m) { state.images.push({ id: m, url: typeof m === 'number' ? '' : m }); });
+      state.video = edit.media.video || 0;
+      renderMedia();
+      if (edit.status === 'scheduled') { when.value = 'date'; $('.myias-date-wrap', root).hidden = false; $('#myias-date').value = edit.date + 'T' + edit.time; } else { when.value = 'draft'; }
+      updateSaveLabel();
+      $('#myias-accounts').innerHTML = '<p>' + badge(edit.network) + ' ' + esc(netOf(edit.network).label) + '</p>';
+    }
+  }
+
+  /* ---------------------------------------------------------------- Calendrier */
+  function calendar() {
+    var root = $('#myias-cal');
+    if (!root) { return; }
+    var cur = new Date(C.today + 'T12:00:00'), data = { posts: [], events: [] };
+    var grid = $('.myias-cal-grid', root), filter = $('select[name=net]', root);
+    function ym(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+    function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function load() {
+      $('.myias-cal-title', root).textContent = C.months[cur.getMonth()] + ' ' + cur.getFullYear();
+      grid.classList.add('is-loading');
+      api('/calendar?month=' + ym(cur)).then(function (r) { grid.classList.remove('is-loading'); data = r; draw(); });
+    }
+    function draw() {
+      var first = new Date(cur.getFullYear(), cur.getMonth(), 1), start = new Date(first);
+      var shift = (first.getDay() + 6) % 7; start.setDate(1 - shift);
+      var html = C.days.map(function (d) { return '<div class="myias-cal-dow">' + d + '</div>'; }).join('');
+      var net = filter ? filter.value : '';
+      for (var i = 0; i < 42; i++) {
+        var d = new Date(start); d.setDate(start.getDate() + i);
+        var key = iso(d), out = d.getMonth() !== cur.getMonth(), past = key < C.today;
+        var ev = (data.events || []).filter(function (e) { return e.date === key; });
+        var posts = (data.posts || []).filter(function (p) { return p.date === key && (!net || p.network === net); });
+        html += '<div class="myias-cal-day' + (out ? ' is-out' : '') + (key === C.today ? ' is-today' : '') + (past ? ' is-past' : '') + '" data-date="' + key + '"><div class="myias-cal-num">' + d.getDate() + (past ? '' : '<a href="' + C.urls.studio + '&when=' + key + '" class="myias-cal-add" title="Nouvelle publication">+</a>') + '</div>' +
+          ev.map(function (e) { return '<div class="myias-cal-ev" title="' + esc(e.label) + '">★ ' + esc(e.label) + '</div>'; }).join('') +
+          posts.map(function (p) { return '<div class="myias-cal-post is-' + p.status + '" draggable="' + (p.status === 'published' ? 'false' : 'true') + '" data-id="' + p.id + '" style="--net:' + p.color + '">' + badge(p.network, 16) + '<time>' + p.time + '</time><span>' + esc(p.excerpt) + '</span></div>'; }).join('') + '</div>';
+      }
+      grid.innerHTML = html;
+    }
+    $$('[data-nav]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var n = +b.dataset.nav;
+        if (n === 0) { cur = new Date(C.today + 'T12:00:00'); } else { cur.setMonth(cur.getMonth() + n); }
+        load();
+      });
+    });
+    if (filter) { filter.addEventListener('change', draw); }
+    var dragId = 0;
+    grid.addEventListener('dragstart', function (e) { var p = e.target.closest('.myias-cal-post'); if (p) { dragId = +p.dataset.id; e.dataTransfer.effectAllowed = 'move'; } });
+    grid.addEventListener('dragover', function (e) { var d = e.target.closest('.myias-cal-day'); if (d && dragId && !d.classList.contains('is-past')) { e.preventDefault(); d.classList.add('is-drop'); } });
+    grid.addEventListener('dragleave', function (e) { var d = e.target.closest('.myias-cal-day'); if (d) { d.classList.remove('is-drop'); } });
+    grid.addEventListener('drop', function (e) {
+      var d = e.target.closest('.myias-cal-day');
+      if (!d || !dragId) { return; }
+      e.preventDefault(); d.classList.remove('is-drop');
+      api('/posts/' + dragId + '/move', 'POST', { date: d.dataset.date }).then(function (r) { if (!r.ok) { alertBox(r.message); } load(); });
+      dragId = 0;
+    });
+    grid.addEventListener('click', function (e) { var p = e.target.closest('.myias-cal-post'); if (p) { openPanel(+p.dataset.id); } });
+
+    var panel = $('#myias-panel');
+    function alertBox(t) { var n = document.createElement('div'); n.className = 'myias-toast'; n.textContent = t; document.body.appendChild(n); setTimeout(function () { n.remove(); }, 4000); }
+    function openPanel(id) {
+      var p = (data.posts || []).filter(function (x) { return x.id === id; })[0];
+      if (!p) { return; }
+      var editable = p.status !== 'published' && p.status !== 'publishing';
+      $('.myias-panel-body', panel).innerHTML = '<header>' + badge(p.network, 28) + '<b>' + esc(p.label) + '</b><span class="myias-st is-' + p.status + '">' + esc(p.statusL) + '</span></header>' +
+        (p.image ? '<img class="myias-panel-img" src="' + esc(p.image) + '" alt="">' : '') +
+        '<textarea rows="9"' + (editable ? '' : ' readonly') + '>' + esc(p.text) + '</textarea>' +
+        (p.error ? '<p class="is-bad">' + esc(p.error) + '</p>' : '') +
+        (editable ? '<label>Date et heure<input type="datetime-local" value="' + p.date + 'T' + p.time + '"></label>' : '<p>Publié le ' + p.date + ' à ' + p.time + (p.score >= 0 ? ' · score ' + p.score + '/100' : '') + '</p>') +
+        '<footer>' + (editable ? '<button type="button" class="button button-primary" data-a="save">Enregistrer</button> <button type="button" class="button" data-a="publish">Publier maintenant</button> ' : '') +
+        (p.url ? '<a class="button" href="' + esc(p.url) + '" target="_blank" rel="noopener">Voir sur ' + esc(p.label) + '</a> ' : '') +
+        '<button type="button" class="button" data-a="duplicate">Dupliquer</button> <button type="button" class="button-link myias-del" data-a="delete">Supprimer</button></footer><p class="myias-panel-msg"></p>';
+      panel.hidden = false;
+      panel.dataset.id = id;
+    }
+    panel.addEventListener('click', function (e) {
+      if (e.target === panel || e.target.closest('.myias-panel-x')) { panel.hidden = true; return; }
+      var b = e.target.closest('[data-a]');
+      if (!b) { return; }
+      var id = +panel.dataset.id, a = b.dataset.a, m = $('.myias-panel-msg', panel), req;
+      if (a === 'delete' && !window.confirm('Supprimer cette publication ?')) { return; }
+      busy(b, true);
+      if (a === 'save') { req = api('/posts/' + id, 'POST', { content: $('textarea', panel).value, when: $('input[type=datetime-local]', panel).value.replace('T', ' ') }); }
+      else if (a === 'publish') { req = api('/posts/' + id + '/publish', 'POST', {}); }
+      else if (a === 'duplicate') { req = api('/posts/' + id + '/duplicate', 'POST', {}); }
+      else { req = api('/posts/' + id, 'DELETE'); }
+      req.then(function (r) {
+        busy(b, false);
+        if (!r.ok) { msg(m, r.message, true); return; }
+        panel.hidden = true; load();
+        alertBox({ save: 'Enregistré.', publish: 'Publié !', duplicate: 'Copie créée en brouillon.', delete: 'Supprimé.' }[a]);
+      });
+    });
+    load();
+  }
+
+  /* ---------------------------------------------------------------- Liste des publications */
+  function postsTable() {
+    var t = $('.myias-posts');
+    if (!t) { return; }
+    t.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-act]');
+      if (!a) { return; }
+      e.preventDefault();
+      var tr = a.closest('tr'), id = tr.dataset.id, act = a.dataset.act;
+      if (act === 'delete' && !window.confirm('Supprimer cette publication ?')) { return; }
+      a.textContent = '…';
+      var req = act === 'delete' ? api('/posts/' + id, 'DELETE') : api('/posts/' + id + '/' + act, 'POST', {});
+      req.then(function (r) { if (!r.ok) { window.alert(r.message); } window.location.reload(); });
+    });
+  }
+
+  /* ---------------------------------------------------------------- Conseiller */
+  function advisor() {
+    var b = $('#myias-advise');
+    if (b) {
+      b.addEventListener('click', function () {
+        busy(b, true, 'Analyse de vos résultats… (jusqu’à 1 min)');
+        api('/advisor', 'POST', { focus: $('#myias-focus').value }).then(function (r) {
+          busy(b, false);
+          if (!r.ok) { msg($('.myias-run-msg'), r.message, true); return; }
+          window.location.reload();
+        });
+      });
+    }
+    $$('.myias-action').forEach(function (card) {
+      card.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-do]');
+        if (!btn) { return; }
+        busy(btn, true);
+        api('/actions/' + card.dataset.id + '/' + btn.dataset.do, 'POST', {}).then(function (r) {
+          if (!r.ok) { busy(btn, false); window.alert(r.message); return; }
+          if (r.redirect) { window.location.href = r.redirect; return; }
+          card.classList.add('is-gone');
+          setTimeout(function () { card.remove(); }, 400);
+        });
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- Réseaux */
+  function networks() {
+    $$('.myias-connect').forEach(function (f) {
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fields = {}, btn = $('button', f);
+        $$('input', f).forEach(function (i) { fields[i.name] = i.value; });
+        busy(btn, true, 'Vérification…');
+        api('/accounts', 'POST', { network: f.dataset.network, fields: fields }).then(function (r) {
+          busy(btn, false);
+          if (!r.ok) { msg($('.myias-connect-msg', f), r.message, true); return; }
+          window.location.href = C.urls.networks + '&myias_msg=' + encodeURIComponent(r.name + ' connecté.');
+        });
+      });
+    });
+    $$('.myias-disconnect').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var acc = b.closest('.myias-acc');
+        if (!window.confirm('Déconnecter ce compte ? Les publications programmées sur ce compte ne partiront plus.')) { return; }
+        api('/accounts/' + acc.dataset.id, 'DELETE').then(function () { acc.remove(); });
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- Marque */
+  function brand() {
+    var b = $('#myias-analyze');
+    if (!b) { return; }
+    b.addEventListener('click', function () {
+      busy(b, true, 'Lecture du site…');
+      api('/brand/analyze', 'POST', {}).then(function (r) {
+        busy(b, false);
+        if (!r.ok) { msg($('.myias-analyze-msg'), r.message, true); return; }
+        var f = $('#myias-brand-form');
+        ['brand_name', 'brand_sector', 'brand_about', 'brand_audience', 'brand_hashtags', 'brand_cta', 'brand_avoid', 'brand_tone'].forEach(function (k) {
+          var el = f.querySelector('[name=' + k + ']');
+          if (el && r[k]) { el.value = r[k]; el.classList.add('is-filled'); }
+        });
+        if (r.networks && r.networks.length) { $('#myias-net-reco').innerHTML = '<p><b>Réseaux conseillés pour votre activité :</b></p><ol>' + r.networks.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ol>'; }
+        msg($('.myias-analyze-msg'), 'Profil proposé : relisez puis enregistrez.');
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- Divers */
+  function misc() {
+    var nl = $('#myias-newlink');
+    if (nl) {
+      $('button', nl).addEventListener('click', function () {
+        var btn = this;
+        busy(btn, true);
+        api('/links', 'POST', { url: $('.l-url', nl).value, label: $('.l-label', nl).value, network: $('select', nl).value }).then(function (r) {
+          busy(btn, false);
+          $('.myias-newlink-out').innerHTML = r.ok ? 'Lien suivi : <code class="myias-copy">' + esc(r.url) + '</code> (cliquez pour copier)' : '<span class="is-bad">' + esc(r.message) + '</span>';
+        });
+      });
+    }
+    document.addEventListener('click', function (e) {
+      var c = e.target.closest('.myias-copy');
+      if (c && navigator.clipboard) { navigator.clipboard.writeText(c.textContent); c.classList.add('is-copied'); setTimeout(function () { c.classList.remove('is-copied'); }, 1200); }
+    });
+    var rep = $('#myias-test-report');
+    if (rep) { rep.addEventListener('click', function () { busy(rep, true); api('/report', 'POST', {}).then(function (r) { busy(rep, false); window.alert(r.ok ? r.message : r.message); }); }); }
+    var sync = $('.myias-sync');
+    if (sync) { sync.addEventListener('click', function () { busy(sync, true, 'Relevé en cours…'); api('/sync', 'POST', {}).then(function (r) { busy(sync, false); if (!r.ok) { window.alert(r.message); } else { window.location.reload(); } }); }); }
+    // Lien « + » du calendrier : date choisie.
+    var wd = new URLSearchParams(window.location.search).get('when');
+    if (wd && $('#myias-when')) { $('#myias-when').value = 'date'; $('.myias-date-wrap').hidden = false; $('#myias-date').value = wd + 'T10:00'; $('#myias-when').dispatchEvent(new Event('change')); }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () { quick(); studio(); calendar(); postsTable(); advisor(); networks(); brand(); misc(); });
+})();

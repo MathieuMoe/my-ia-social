@@ -1,0 +1,7 @@
+# Secrets et données du relais : jamais sur GitHub
+server/social/config.php
+server/social/data/*
+!server/social/data/.htaccess
+# Paquets construits
+dist/
+*.zip

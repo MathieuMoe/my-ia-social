@@ -1,0 +1,11 @@
+# MyIASocial — relais : tout passe par index.php ; config, lib et data ne sont jamais servis.
+Options -Indexes
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteRule ^(config\.php|config\.sample\.php|lib/|data/) - [F,L]
+	RewriteCond %{REQUEST_FILENAME} !-f
+	RewriteRule ^ index.php [QSA,L]
+</IfModule>
+<FilesMatch "^(config|config\.sample)\.php$">
+	Require all denied
+</FilesMatch>

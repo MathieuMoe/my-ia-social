@@ -1,0 +1,73 @@
+=== MyIASocial ===
+Contributors: mathieumoe
+Tags: réseaux sociaux, social media, ia, marketing, planification
+Requires at least: 6.2
+Tested up to: 7.1
+Requires PHP: 7.4
+Stable tag: 1.0.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Communication et marketing sur les réseaux sociaux avec l’IA, reliés à votre site : rédaction, calendrier, statistiques, ventes attribuées, retour sur investissement et conseiller commercial.
+
+== Description ==
+
+MyIASocial pilote votre communication sur les réseaux depuis WordPress. L’IA connaît votre site (articles, pages, produits WooCommerce, ton de votre marque) : elle rédige, planifie, mesure et vous dit quoi faire ensuite pour gagner en visibilité et en ventes.
+
+**Publier vite**
+
+* « Publier en 30 secondes » sur le tableau de bord : quelques mots, l’IA rédige, une image, les réseaux cochés, c’est parti.
+* Création à partir d’un article, d’une page, d’un produit ou d’une adresse : un texte adapté à chaque réseau (longueur, ton, mots-clés #, lien), avec l’angle choisi et le visuel conseillé.
+* Retouches en un clic : plus court, plus vendeur, accroche, émojis, traduction, correction…
+* File d’attente « au meilleur moment » : créneaux réglables, puis appris à partir de vos résultats.
+* Calendrier : glisser-déposer, temps forts commerciaux français (soldes, fête des mères, Black Friday, Noël…) avec un bouton « préparer ».
+
+**Mesurer ce qui rapporte**
+
+* Liens suivis sur votre domaine (/go/…) : clics comptés sans adresse IP enregistrée, robots exclus, paramètres UTM ajoutés.
+* Ventes WooCommerce et contacts (Contact Form 7, WPForms, Gravity Forms, Elementor, Fluent Forms) attribués à la publication et au réseau d’origine.
+* Coût de chaque action (temps passé × taux horaire + budget publicitaire) et retour sur investissement.
+* Score de 0 à 100 de chaque publication, comparée aux autres du même réseau.
+* Statistiques : audience, engagement, clics, abonnés, meilleurs horaires (carte de chaleur).
+
+**Conseiller IA commercial**
+
+* Bilan de la période et plan d’actions concret (pourquoi, comment), centré sur vos ventes.
+* « Préparer la publication » ouvre la création déjà remplie ; l’effet de chaque action menée est mesuré 14 jours après.
+* Rapport hebdomadaire par e-mail.
+
+**Réseaux** : Facebook, Instagram, Threads, LinkedIn (profil et pages), fiche Google (Business Profile), YouTube, Pinterest, X, TikTok, Bluesky, Mastodon, Telegram, Discord.
+
+Facebook, Instagram, Threads, LinkedIn, Google, YouTube, Pinterest, X et TikTok se connectent en un clic via le relais sécurisé de mam-com.com (aucune application à créer). Les jetons sont chiffrés et conservés sur votre site ; le relais ne garde rien. Bluesky, Mastodon, Telegram et Discord se connectent directement (mot de passe d’application, jeton ou webhook).
+
+**Formules**
+
+* Gratuite : 3 comptes connectés, 40 rédactions IA par mois, calendrier, file d’attente, liens suivis et clics.
+* Pro (clé de licence sur https://licences.mam-com.com) : comptes et rédactions illimités, conseiller IA, statistiques des réseaux, ventes et retour sur investissement, campagnes, brouillons automatiques à la publication d’un article ou d’un produit, recyclage des meilleures publications, rapport hebdomadaire.
+
+**IA** : Google Gemini, Groq ou Mistral (offres gratuites possibles), ChatGPT (OpenAI), Claude (Anthropic) ou toute API compatible OpenAI, avec modèles de secours. Les clés restent sur votre serveur, chiffrées.
+
+== Installation ==
+
+1. Extensions → Ajouter → Téléverser l’extension → choisir myiasocial.zip → Activer.
+2. MyIASocial → Réglages : renseigner une clé d’IA (par exemple Gemini : https://aistudio.google.com/apikey).
+3. MyIASocial → Marque et ton : « Analyser mon site » pour pré-remplir le profil de votre marque.
+4. MyIASocial → Réseaux : connecter vos comptes.
+5. Pro : MyIASocial → Licence → coller votre clé.
+
+Les publications programmées partent grâce au cron de WordPress (toutes les 5 minutes). Sur un site peu visité, programmez un vrai cron serveur qui appelle wp-cron.php.
+
+== Frequently Asked Questions ==
+
+= Mes données partent-elles chez mam-com.com ? =
+
+Non. Lors de la connexion d’un réseau, le relais échange le code d’autorisation contre des jetons et vous les remet aussitôt (ils sont effacés du relais). Vos textes, statistiques et ventes restent sur votre site ; seuls les appels à l’IA partent vers le fournisseur que vous avez choisi.
+
+= Les clics sont-ils conformes au RGPD ? =
+
+Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
+
+== Changelog ==
+
+= 1.0.0 =
+* Première version : rédaction IA depuis le site, publication et programmation sur 13 réseaux, calendrier avec temps forts commerciaux, liens suivis, ventes et contacts attribués, coût et retour sur investissement, score des publications, statistiques, conseiller IA commercial avec mesure de l’effet des actions, campagnes, rapport hebdomadaire, formule gratuite et Pro par clé de licence.

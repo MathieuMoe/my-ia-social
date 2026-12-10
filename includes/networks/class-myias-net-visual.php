@@ -1,0 +1,222 @@
+<?php
+/**
+ * Réseaux visuels et courts : Pinterest, X (Twitter), TikTok.
+ */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class MYIAS_Net_Pinterest extends MYIAS_Network {
+
+	public $id       = 'pinterest';
+	public $label    = 'Pinterest';
+	public $color    = '#e60023';
+	public $limit    = 500;
+	public $needs    = 'image';
+	public $hashtags = 0;
+	public $best     = array( array( 6, 20 ), array( 7, 21 ), array( 5, 15 ) );
+	public $style    = 'Titre de 100 caractères au plus en première ligne (mots-clés recherchés), puis description de 500 caractères au plus, utile et inspirante, sans mots-clés (#). Le lien de l’épingle mène au site.';
+	public $measures = array( 'impressions', 'saves', 'clicks' );
+
+	public function publish( array $account, array $post ) {
+		if ( empty( $post['images'] ) ) {
+			return new WP_Error( 'myias_media', 'Pinterest : une image est obligatoire.' );
+		}
+		$lines = preg_split( '/\R/', trim( (string) $post['text'] ), 2 );
+		$title = $post['title'] ? $post['title'] : $lines[0];
+		$body  = array(
+			'board_id'     => $account['remote_id'],
+			'title'        => mb_substr( $title, 0, 100 ),
+			'description'  => $this->fit( isset( $lines[1] ) ? trim( $lines[1] ) : $lines[0] ),
+			'media_source' => array( 'source_type' => 'image_url', 'url' => $this->media_url( $post['images'][0] ) ),
+		);
+		if ( $post['link'] ) {
+			$body['link'] = $post['link'];
+		}
+		if ( ! empty( $post['alt'] ) ) {
+			$body['alt_text'] = mb_substr( (string) $post['alt'], 0, 500 );
+		}
+		$r = $this->http( 'POST', 'https://api.pinterest.com/v5/pins', $body, array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		$id = (string) $r['json']['id'];
+		return array( 'remote_id' => $id, 'url' => 'https://www.pinterest.com/pin/' . $id . '/' );
+	}
+
+	public function metrics( array $account, $remote_id ) {
+		$q = 'start_date=' . gmdate( 'Y-m-d', time() - 89 * DAY_IN_SECONDS ) . '&end_date=' . gmdate( 'Y-m-d' ) . '&metric_types=IMPRESSION,SAVE,PIN_CLICK,OUTBOUND_CLICK';
+		$r = $this->http( 'GET', 'https://api.pinterest.com/v5/pins/' . rawurlencode( $remote_id ) . '/analytics?' . $q, null, array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		$t = $r['json']['all']['lifetime_metrics'] ?? ( $r['json']['all']['summary_metrics'] ?? array() );
+		return array(
+			'impressions' => (int) ( $t['IMPRESSION'] ?? 0 ),
+			'saves'       => (int) ( $t['SAVE'] ?? 0 ),
+			'clicks'      => (int) ( $t['OUTBOUND_CLICK'] ?? 0 ) + (int) ( $t['PIN_CLICK'] ?? 0 ),
+		);
+	}
+
+	public function followers( array $account ) {
+		$r = $this->http( 'GET', 'https://api.pinterest.com/v5/user_account', null, array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
+		return is_wp_error( $r ) || ! isset( $r['json']['follower_count'] ) ? -1 : (int) $r['json']['follower_count'];
+	}
+}
+
+class MYIAS_Net_X extends MYIAS_Network {
+
+	public $id       = 'x';
+	public $label    = 'X (Twitter)';
+	public $color    = '#0f1419';
+	public $limit    = 280;
+	public $hashtags = 2;
+	public $best     = array( array( 2, 9 ), array( 3, 12 ), array( 4, 17 ) );
+	public $style    = '280 caractères au plus lien compris (un lien compte pour 23 caractères), phrase percutante, 1 ou 2 mots-clés.';
+	public $measures = array( 'impressions', 'likes', 'comments', 'shares', 'saves' );
+
+	public function fit( $text ) {
+		// Un lien compte pour 23 caractères sur X.
+		$len = mb_strlen( preg_replace( '#https?://\S+#', str_repeat( 'x', 23 ), (string) $text ) );
+		if ( $len <= $this->limit ) {
+			return trim( (string) $text );
+		}
+		return parent::fit( $text );
+	}
+
+	public function publish( array $account, array $post ) {
+		$auth = array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] );
+		$body = array( 'text' => $this->fit( $this->text_with_link( $post ) ) );
+		if ( ! empty( $post['images'] ) ) {
+			$ids = array();
+			foreach ( array_slice( $post['images'], 0, 4 ) as $img ) {
+				$f = $this->media_file( $img );
+				if ( is_wp_error( $f ) ) {
+					return $f;
+				}
+				$u = $this->multipart( 'https://api.x.com/2/media/upload', array( 'media_category' => 'tweet_image', 'media_type' => $f['type'] ), array( 'media' => $f ), $auth );
+				if ( is_wp_error( $u ) ) {
+					return $u;
+				}
+				$ids[] = (string) ( $u['json']['data']['id'] ?? ( $u['json']['media_id_string'] ?? '' ) );
+			}
+			$body['media'] = array( 'media_ids' => array_values( array_filter( $ids ) ) );
+		}
+		$r = $this->http( 'POST', 'https://api.x.com/2/tweets', $body, $auth );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		$id = (string) $r['json']['data']['id'];
+		return array( 'remote_id' => $id, 'url' => 'https://x.com/i/web/status/' . $id );
+	}
+
+	public function metrics( array $account, $remote_id ) {
+		$r = $this->http( 'GET', 'https://api.x.com/2/tweets/' . rawurlencode( $remote_id ) . '?tweet.fields=public_metrics', null, array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		$m = $r['json']['data']['public_metrics'] ?? array();
+		return array(
+			'impressions' => (int) ( $m['impression_count'] ?? 0 ),
+			'likes'       => (int) ( $m['like_count'] ?? 0 ),
+			'comments'    => (int) ( $m['reply_count'] ?? 0 ),
+			'shares'      => (int) ( $m['retweet_count'] ?? 0 ) + (int) ( $m['quote_count'] ?? 0 ),
+			'saves'       => (int) ( $m['bookmark_count'] ?? 0 ),
+		);
+	}
+
+	public function followers( array $account ) {
+		$r = $this->http( 'GET', 'https://api.x.com/2/users/me?user.fields=public_metrics', null, array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
+		return is_wp_error( $r ) || ! isset( $r['json']['data']['public_metrics']['followers_count'] ) ? -1 : (int) $r['json']['data']['public_metrics']['followers_count'];
+	}
+}
+
+class MYIAS_Net_Tiktok extends MYIAS_Network {
+
+	public $id       = 'tiktok';
+	public $label    = 'TikTok';
+	public $color    = '#010101';
+	public $limit    = 2200;
+	public $needs    = 'image';
+	public $hashtags = 4;
+	public $best     = array( array( 2, 19 ), array( 4, 20 ), array( 5, 17 ) );
+	public $style    = 'Accroche immédiate, ton spontané et authentique, texte court, 3 à 5 mots-clés tendance. Les liens ne sont pas cliquables.';
+	public $measures = array( 'views', 'likes', 'comments', 'shares' );
+	public $clickable_links = false;
+
+	public function publish( array $account, array $post ) {
+		$auth = array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] );
+		$info = array(
+			'title'           => mb_substr( (string) ( $post['title'] ? $post['title'] : wp_strip_all_tags( $post['text'] ) ), 0, 90 ),
+			'description'     => $this->fit( (string) $post['text'] ),
+			'privacy_level'   => 'PUBLIC_TO_EVERYONE',
+			'disable_comment' => false,
+			'auto_add_music'  => true,
+		);
+		if ( ! empty( $post['video'] ) ) {
+			$f = $this->media_file( $post['video'] );
+			if ( is_wp_error( $f ) ) {
+				return $f;
+			}
+			$size = strlen( $f['data'] );
+			unset( $info['description'], $info['auto_add_music'] );
+			$info['title'] = $this->fit( (string) $post['text'] );
+			$r             = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/video/init/', array( 'post_info' => $info, 'source_info' => array( 'source' => 'FILE_UPLOAD', 'video_size' => $size, 'chunk_size' => $size, 'total_chunk_count' => 1 ) ), $auth );
+			if ( is_wp_error( $r ) ) {
+				return $r;
+			}
+			$put = $this->http( 'PUT', $r['json']['data']['upload_url'], $f['data'], array( 'Content-Type' => $f['type'], 'Content-Range' => 'bytes 0-' . ( $size - 1 ) . '/' . $size ), 600 );
+			if ( is_wp_error( $put ) ) {
+				return $put;
+			}
+		} else {
+			if ( empty( $post['images'] ) ) {
+				return new WP_Error( 'myias_media', 'TikTok : une image ou une vidéo est obligatoire.' );
+			}
+			// TikTok va chercher les images sur un domaine vérifié : le relais mam-com.com les lui présente.
+			$urls = array_map( array( 'MYIAS_Relay', 'media_proxy' ), array_map( array( $this, 'media_url' ), array_slice( $post['images'], 0, 35 ) ) );
+			$r    = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/content/init/', array( 'post_info' => $info, 'source_info' => array( 'source' => 'PULL_FROM_URL', 'photo_images' => $urls, 'photo_cover_index' => 0 ), 'post_mode' => 'DIRECT_POST', 'media_type' => 'PHOTO' ), $auth );
+			if ( is_wp_error( $r ) ) {
+				return $r;
+			}
+		}
+		$pid = (string) ( $r['json']['data']['publish_id'] ?? '' );
+		// Le numéro définitif de la publication arrive après traitement.
+		for ( $i = 0; $i < 8 && $pid; $i++ ) {
+			sleep( 3 );
+			$s = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/status/fetch/', array( 'publish_id' => $pid ), $auth );
+			if ( is_wp_error( $s ) ) {
+				break;
+			}
+			$st = (string) ( $s['json']['data']['status'] ?? '' );
+			if ( 'FAILED' === $st ) {
+				return new WP_Error( 'myias_api', 'TikTok : ' . (string) ( $s['json']['data']['fail_reason'] ?? 'publication refusée' ) );
+			}
+			if ( 'PUBLISH_COMPLETE' === $st ) {
+				$ids = (array) ( $s['json']['data']['publicaly_available_post_id'] ?? array() );
+				if ( $ids ) {
+					return array( 'remote_id' => (string) $ids[0], 'url' => 'https://www.tiktok.com/@' . rawurlencode( (string) ( $account['data']['username'] ?? '' ) ) . '/video/' . $ids[0] );
+				}
+				break;
+			}
+		}
+		return array( 'remote_id' => 'publish:' . $pid, 'url' => '' );
+	}
+
+	public function metrics( array $account, $remote_id ) {
+		if ( 0 === strpos( (string) $remote_id, 'publish:' ) ) {
+			return array();
+		}
+		$r = $this->http( 'POST', 'https://open.tiktokapis.com/v2/video/query/?fields=id,view_count,like_count,comment_count,share_count', array( 'filters' => array( 'video_ids' => array( (string) $remote_id ) ) ), array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		$v = $r['json']['data']['videos'][0] ?? array();
+		return array( 'views' => (int) ( $v['view_count'] ?? 0 ), 'likes' => (int) ( $v['like_count'] ?? 0 ), 'comments' => (int) ( $v['comment_count'] ?? 0 ), 'shares' => (int) ( $v['share_count'] ?? 0 ) );
+	}
+
+	public function followers( array $account ) {
+		$r = $this->http( 'GET', 'https://open.tiktokapis.com/v2/user/info/?fields=follower_count', null, array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
+		return is_wp_error( $r ) || ! isset( $r['json']['data']['user']['follower_count'] ) ? -1 : (int) $r['json']['data']['user']['follower_count'];
+	}
+}
