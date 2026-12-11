@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.9.0
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,9 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 2.0.0 =
+* Nouveau (Pro) : Visibilité IA. Quand un client demande conseil à ChatGPT, Gemini ou Claude, votre entreprise est-elle citée ? Chaque semaine, MyIASocial pose aux IA configurées les questions de vos clients (proposées par l’IA d’après votre site, vos mots-clés et les questions posées à My IAssistant), note si vous êtes cité et à quel rang, qui est recommandé à votre place, et propose les publications, FAQ et pages à ajouter. Publication préparée en un clic. Résultats dans Résultats → Visibilité IA.
 
 = 1.9.0 =
 * Nouveau (Pro) : Commentaire → message privé. Un mot-clé en commentaire sous une publication Facebook ou Instagram (ex. « MENU ») déclenche l’envoi d’un message privé avec un lien suivi et, au choix, un code promo WooCommerce (fixe ou unique à usage unique). L’IA peut aussi reconnaître la demande formulée autrement. Règles de Meta respectées : une réponse privée par commentaire, dans les 7 jours ; un seul message par personne et par publication. Relevé toutes les 5 minutes.

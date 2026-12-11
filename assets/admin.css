@@ -255,3 +255,6 @@ ol.myias-ai-list>li.myias-ai{display:block;grid-template-columns:none}ol.myias-a
 .myias-dm-rules td{vertical-align:middle}
 .myias-dm-intro p{margin:.4em 0}
 .myias-aiact-reg{margin:8px 0}
+
+/* Visibilité IA */
+.myias-geo-actions{margin:0;padding:0;list-style:none}.myias-geo-actions li{padding:10px 0;border-bottom:1px solid #eee}.myias-geo-actions li:last-child{border:0}.myias-geo-actions p{margin:6px 0}.myias-geo-table details summary{cursor:pointer;color:#2271b1;font-size:12px}.myias-geo-table details p{white-space:normal;max-width:520px;font-size:12px}

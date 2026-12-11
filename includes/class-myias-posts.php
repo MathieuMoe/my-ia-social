@@ -20,7 +20,7 @@ class MYIAS_Plan {
 		if ( self::pro() ) {
 			return true;
 		}
-		return ! in_array( $feature, array( 'advisor', 'metrics', 'revenue', 'roi', 'recycle', 'auto', 'report', 'campaigns', 'agents', 'inbox', 'shop', 'guard_ai', 'dm' ), true );
+		return ! in_array( $feature, array( 'advisor', 'metrics', 'revenue', 'roi', 'recycle', 'auto', 'report', 'campaigns', 'agents', 'inbox', 'shop', 'guard_ai', 'dm', 'geo' ), true );
 	}
 
 	public static function can_add_account() {

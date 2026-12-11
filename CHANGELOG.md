@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.0.0 — 11 décembre 2026
+
+- **Visibilité IA** (Pro, `class-myias-geo.php`) : réglages `geo_questions` (8 au plus), `geo_competitors`, `geo_aliases` ; questions proposées par l’IA (mots-clés SEO et questions des visiteurs de My IAssistant) ; mesure hebdomadaire (`myias_weekly`) ou à la demande : chaque question posée à 3 IA prêtes au plus (une par fournisseur) sans mention de la marque, réponse analysée (citée, rang, ton, concurrents, autres recommandés), la recherche du nom dans le texte primant sur l’analyse ; table `myias_geo` (200 jours) ; conseils `post` / `faq` / `page` avec « Préparer la publication » (Tendances) ; onglet Résultats → Visibilité IA.
+
 ## 1.9.0 — 11 décembre 2026
 
 - **Commentaire → message privé** (Pro, `class-myias-triggers.php`) : règles par mot-clé (mot entier, accents et casse ignorés) et reconnaissance par l’IA (20 commentaires par relevé au plus), réseaux et publications ciblés, message avec `{prenom}`, `{lien}` (lien suivi) et `{code}` (code WooCommerce fixe ou unique copié sur un modèle, usage unique, 30 jours), réponse publique facultative à variantes. Envoi par `POST me/messages` (`recipient.comment_id`) ; 7 jours, une fois par commentaire, une fois par personne et par publication, 200 par jour. Relevé Facebook/Instagram toutes les 5 minutes quand une règle est active. Table `myias_dms`, onglet dans Messages. Relais : `pages_messaging` et `instagram_manage_messages`.

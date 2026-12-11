@@ -79,7 +79,7 @@ class MYIAS_Admin {
 			'settings' => array( 'Réglages', 'dashicons-admin-generic', 'Tout le paramétrage de MyIASocial, rangé par thème.', self::HUB ),
 			'posts'    => array( 'Publications', 'dashicons-list-view', 'Toutes vos publications : liste, calendrier, contrôles avant envoi et validations du client.', array( 'posts' => 'Liste', 'calendar' => 'Calendrier', 'guard' => 'Garde-fou', 'review' => 'Validation client' ) ),
 			'trends'   => array( 'Idées et campagnes', 'dashicons-lightbulb', 'Trouvez quoi publier et organisez vos temps forts.', array( 'trends' => 'Tendances et idées', 'campaigns' => 'Campagnes' ) ),
-			'stats'    => array( 'Résultats', 'dashicons-chart-area', 'Ce que vos réseaux vous apportent : audience, clics, ventes, rentabilité et valeur des clients.', array( 'stats' => 'Statistiques', 'performance' => 'Performance et ROI', 'value' => 'Valeur client' ) ),
+			'stats'    => array( 'Résultats', 'dashicons-chart-area', 'Ce que vos réseaux vous apportent : audience, clics, ventes, rentabilité, valeur des clients et place dans les réponses des IA.', array( 'stats' => 'Statistiques', 'performance' => 'Performance et ROI', 'value' => 'Valeur client', 'geo' => 'Visibilité IA' ) ),
 			'links'    => array( 'Liens et publicité', 'dashicons-admin-links', 'Les liens qui comptent clics et ventes, et les publications qui méritent un coup de pouce payant.', array( 'links' => 'Liens suivis', 'boost' => 'Publicité' ) ),
 		);
 	}
