@@ -222,3 +222,4 @@ ol.myias-ai-list>li.myias-ai{display:block;grid-template-columns:none}ol.myias-a
 .myias-hub-help{color:var(--mute);margin:8px 0 14px}
 @media (max-width:782px){.myias-hub-tabs{flex-wrap:nowrap;overflow-x:auto}.myias-hub-tabs a{white-space:nowrap}}
 .myias-hub-status a.is-bad{border-color:#fca5a5;background:#fef2f2}.myias-hub-status a.is-bad span{background:var(--bad)}.myias-hub-status a.is-todo span,.myias-hub-status a.is-ok span{min-width:18px;width:auto;padding:0 5px;border-radius:999px}
+.myias-hub-status a b{font-weight:700}.myias-hub-period{align-self:center;color:var(--mute);font-size:12px;margin-right:4px}

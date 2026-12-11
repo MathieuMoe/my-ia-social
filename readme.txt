@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,11 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 1.7.0 =
+* Partie « Analyser » simplifiée : Résultats, Liens et publicité, Équipe (6 entrées auparavant).
+* Résultats regroupe en onglets Statistiques, Performance et ROI, Valeur client, avec en tête les chiffres des 30 derniers jours (personnes touchées, clics, ventes, chiffre d’affaires).
+* Liens et publicité regroupe Liens suivis et Publicité.
 
 = 1.6.0 =
 * Partie « Créer » simplifiée : Créer une publication, Publications, Idées et campagnes (7 entrées auparavant).

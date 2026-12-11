@@ -77,6 +77,8 @@ class MYIAS_Admin {
 			'settings' => array( 'Réglages', 'dashicons-admin-generic', 'Tout le paramétrage de MyIASocial, rangé par thème.', self::HUB ),
 			'posts'    => array( 'Publications', 'dashicons-list-view', 'Toutes vos publications : liste, calendrier, contrôles avant envoi et validations du client.', array( 'posts' => 'Liste', 'calendar' => 'Calendrier', 'guard' => 'Garde-fou', 'review' => 'Validation client' ) ),
 			'trends'   => array( 'Idées et campagnes', 'dashicons-lightbulb', 'Trouvez quoi publier et organisez vos temps forts.', array( 'trends' => 'Tendances et idées', 'campaigns' => 'Campagnes' ) ),
+			'stats'    => array( 'Résultats', 'dashicons-chart-area', 'Ce que vos réseaux vous apportent : audience, clics, ventes, rentabilité et valeur des clients.', array( 'stats' => 'Statistiques', 'performance' => 'Performance et ROI', 'value' => 'Valeur client' ) ),
+			'links'    => array( 'Liens et publicité', 'dashicons-admin-links', 'Les liens qui comptent clics et ventes, et les publications qui méritent un coup de pouce payant.', array( 'links' => 'Liens suivis', 'boost' => 'Publicité' ) ),
 		);
 	}
 
@@ -98,6 +100,16 @@ class MYIAS_Admin {
 	public static function hub_tabs( $root = 'settings' ) {
 		$h = self::hubs();
 		return isset( $h[ $root ] ) ? array_intersect_key( $h[ $root ][3], self::pages() ) : array();
+	}
+
+	/** Résumé en tête de Résultats : les 30 derniers jours. */
+	private static function results_status() {
+		$t = MYIAS_Metrics::summary( 30 )['totals'];
+		$o = '<div class="myias-hub-status"><span class="myias-hub-period">30 derniers jours</span>';
+		foreach ( array( array( number_format_i18n( $t['audience'] ), 'personnes touchées' ), array( number_format_i18n( $t['all_clicks'] ), 'clics vers le site' ), array( number_format_i18n( $t['all_orders'] ), 'ventes' ), array( self::money( $t['all_revenue'] ), 'de chiffre d’affaires' ) ) as $i ) {
+			$o .= '<a class="is-ok" href="' . esc_url( self::url( 'performance' ) ) . '"><b>' . esc_html( $i[0] ) . '</b> ' . esc_html( $i[1] ) . '</a>';
+		}
+		return $o . '</div>';
 	}
 
 	/** Résumé en tête de Publications : à relire, programmées, échecs, bloquées. */
@@ -142,7 +154,7 @@ class MYIAS_Admin {
 		$root = self::hub_of( $page );
 		$o    = '<nav class="myias-hub-tabs" aria-label="' . esc_attr( self::hubs()[ $root ][0] ) . '">';
 		foreach ( self::hub_tabs( $root ) as $slug => $label ) {
-			$label .= in_array( $slug, array( 'review', 'campaigns' ), true ) && ! MYIAS_Plan::pro() ? ' ★' : '';
+			$label .= in_array( $slug, array( 'review', 'campaigns', 'value', 'boost' ), true ) && ! MYIAS_Plan::pro() ? ' ★' : '';
 			$o .= '<a class="' . ( $slug === $page ? 'is-on' : '' ) . '" href="' . esc_url( self::url( $slug ) ) . '"' . ( $slug === $page ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
 		}
 		return $o . '</nav>';
@@ -226,7 +238,8 @@ class MYIAS_Admin {
 		$h    = $root ? self::hubs()[ $root ] : null;
 		echo '<main class="myias-main"><header class="myias-head"><div><h2><span class="dashicons ' . esc_attr( $h ? $h[1] : $p[1] ) . '"></span> ' . esc_html( $h ? $h[0] : $p[0] ) . '</h2><p>' . esc_html( $h ? $h[2] : $p[3] ) . '</p></div>' . self::head_actions( $page ) . '</header>';
 		if ( $h ) {
-			echo ( 'settings' === $root ? self::hub_status() : ( 'posts' === $root ? self::posts_status() : '' ) ) . self::hub_nav( $page ) . '<p class="myias-hub-help">' . esc_html( $p[3] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			$status = array( 'settings' => 'hub_status', 'posts' => 'posts_status', 'stats' => 'results_status' );
+			echo ( isset( $status[ $root ] ) ? call_user_func( array( __CLASS__, $status[ $root ] ) ) : '' ) . self::hub_nav( $page ) . '<p class="myias-hub-help">' . esc_html( $p[3] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 		if ( isset( $_GET['myias_msg'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			echo '<div class="myias-notice">' . esc_html( sanitize_text_field( wp_unslash( $_GET['myias_msg'] ) ) ) . '</div>'; // phpcs:ignore WordPress.Security.NonceVerification

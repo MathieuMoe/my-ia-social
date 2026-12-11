@@ -1,5 +1,12 @@
 # Journal des versions — MyIASocial
 
+## 1.7.0 — 11 décembre 2026
+
+- **Partie « Analyser » simplifiée** : 3 entrées au lieu de 6 — Résultats, Liens et publicité, Équipe.
+- **Résultats** en onglets : Statistiques, Performance et ROI, Valeur client ; en tête, les chiffres des 30 derniers jours.
+- **Liens et publicité** en onglets : Liens suivis, Publicité.
+- Le menu complet passe de 25 à 13 entrées.
+
 ## 1.6.0 — 11 décembre 2026
 
 - **Partie « Créer » simplifiée** : 3 entrées au lieu de 7 — Créer une publication, Publications, Idées et campagnes.
