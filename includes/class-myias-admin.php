@@ -933,6 +933,8 @@ class MYIAS_Admin {
 			array( 'Pilotage depuis Claude et ChatGPT', '—', '✓' ),
 			array( 'Garde-fou avant publication (prix, stock, liens, loi Évin)', '✓', '✓' ),
 			array( 'Relecture par l’IA, agents programmés, messagerie, catalogue boutique, valeur client', '—', '✓' ),
+			array( 'Boost conseillé, ambassadeurs, espace client, langues', '—', '✓' ),
+			array( 'Tendances Google et temps forts', '✓', '✓' ),
 		);
 		foreach ( $rows as $r ) {
 			echo '<tr><td>' . esc_html( $r[0] ) . '</td><td>' . esc_html( (string) $r[1] ) . '</td><td><b>' . esc_html( (string) $r[2] ) . '</b></td></tr>';

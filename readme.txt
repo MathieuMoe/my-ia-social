@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,14 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 1.3.0 =
+* Publicité : boost conseillé (publications qui marchent déjà, budget prudent), saisie de la dépense et effet mesuré sur les clics et les ventes.
+* Tendances : tendances Google du jour, temps forts, questions des visiteurs (My IAssistant) et sujets sans page → publication préparée en un clic avec le bon produit.
+* Ambassadeurs : classement mensuel à points, lien d’invitation avec validation, e-mail quand de nouvelles publications sont à partager.
+* Espace client : page privée toujours à jour (chiffres, publications à venir, validations, rapports PDF).
+* My IA Doctor : une page liée en panne ou lente, ou un client qui signale un problème en commentaire, lui est transmis.
+* Langues : une langue par compte, traduction par l’IA vers les comptes des autres langues, lien vers la page traduite (Polylang, WPML).
 
 = 1.2.0 =
 * Garde-fou : chaque publication est vérifiée avant de partir (prix, promotion et stock réels WooCommerce, page liée publiée, longueur, mots interdits, loi Évin avec mention sanitaire ajoutée, partenariats, allégations) ; relecture par l’IA.

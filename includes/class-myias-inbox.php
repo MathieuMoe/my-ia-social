@@ -155,6 +155,11 @@ class MYIAS_Inbox {
 					)
 				);
 				$new++;
+				// Un client signale une panne du site : My IA Doctor (s'il est là) enquête.
+				if ( class_exists( 'MYIA_Doctor_Link' ) && method_exists( 'MYIA_Doctor_Link', 'is_issue' ) && MYIA_Doctor_Link::is_issue( (string) $m['text'] ) ) {
+					$lp = $m['post_id'] ? MYIAS_Posts::get( (int) $m['post_id'] ) : null;
+					MYIAS_Trends::report( $lp && $lp['link'] ? $lp['link'] : home_url( '/' ), 'un client signale un problème en commentaire sur ' . $a['network'] . ' : « ' . mb_substr( (string) $m['text'], 0, 300 ) . ' »' );
+				}
 			}
 		}
 		update_option( 'myias_inbox_err', $errs, false );

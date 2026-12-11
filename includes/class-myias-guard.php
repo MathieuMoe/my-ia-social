@@ -178,9 +178,12 @@ class MYIAS_Guard {
 				$add( 'block', 'La page liée n’est pas publiée (' . get_post_status( $lid ) . ').' );
 			}
 			if ( $deep ) {
-				$code = self::link_status( $p['link'] );
-				if ( $code >= 400 ) {
-					$add( 'block', 'Le lien ne fonctionne pas (erreur ' . $code . ').' );
+				$h = self::link_health( $p['link'] );
+				if ( 0 === $h['code'] || $h['code'] >= 400 ) {
+					$why = $h['code'] ? 'erreur ' . $h['code'] : 'aucune réponse';
+					$add( 'block', 'Le lien ne fonctionne pas (' . $why . ').' . ( MYIAS_Trends::report( $p['link'], 'la page liée à une publication programmée ne répond pas (' . $why . ').' ) ? ' My IA Doctor a été prévenu.' : '' ) );
+				} elseif ( $h['time'] > 4 ) {
+					$add( 'warn', sprintf( 'La page liée est lente (%s s) : des visiteurs risquent de partir.', number_format_i18n( $h['time'], 1 ) ) . ( MYIAS_Trends::report( $p['link'], sprintf( 'la page liée à une publication programmée met %s s à répondre.', number_format_i18n( $h['time'], 1 ) ) ) ? ' My IA Doctor a été prévenu.' : '' ) );
 				}
 			}
 		}
@@ -288,20 +291,22 @@ class MYIAS_Guard {
 		return number_format( (float) $v, 2, ',', ' ' ) . ' €';
 	}
 
-	/** Code HTTP d'un lien (mis en cache 6 h). */
-	public static function link_status( $url ) {
-		$k = 'myias_lnk_' . md5( $url );
+	/** Code HTTP d'un lien et temps de réponse en secondes (mis en cache 6 h). */
+	public static function link_health( $url ) {
+		$k = 'myias_lnk2_' . md5( $url );
 		$c = get_transient( $k );
-		if ( false !== $c ) {
-			return (int) $c;
+		if ( is_array( $c ) ) {
+			return $c;
 		}
-		$r = wp_safe_remote_head( $url, array( 'timeout' => 10, 'redirection' => 5 ) );
-		if ( ! is_wp_error( $r ) && 405 === (int) wp_remote_retrieve_response_code( $r ) ) {
-			$r = wp_safe_remote_get( $url, array( 'timeout' => 10, 'limit_response_size' => 4096 ) );
-		}
-		$code = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
-		set_transient( $k, $code, 6 * HOUR_IN_SECONDS );
-		return $code;
+		$t = microtime( true );
+		$r = wp_safe_remote_get( $url, array( 'timeout' => 15, 'redirection' => 5, 'limit_response_size' => 65536 ) );
+		$h = array( 'code' => is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r ), 'time' => round( microtime( true ) - $t, 2 ) );
+		set_transient( $k, $h, 6 * HOUR_IN_SECONDS );
+		return $h;
+	}
+
+	public static function link_status( $url ) {
+		return self::link_health( $url )['code'];
 	}
 
 	/* ------------------------------------------------------------------ Branchements */

@@ -181,9 +181,11 @@ class MYIAS_MCP {
 			'check_post'      => array( 'level' => 'read', 'desc' => 'Garde-fou : problèmes d’une publication (prix et stock réels, promotion, lien, longueur, loi Évin…). « block » empêchera la publication.', 'props' => array( 'id' => $i ), 'required' => array( 'id' ) ),
 			'list_messages'   => array( 'level' => 'read', 'desc' => 'Commentaires et mentions reçus, avec catégorie et réponse proposée (lecture seule : la réponse se valide dans WordPress).', 'props' => array( 'status' => $s + array( 'enum' => array( 'new', 'answered', 'done' ) ), 'limit' => $i ) ),
 			'customer_value'  => array( 'level' => 'read', 'desc' => 'Valeur des clients par réseau d’origine sur 12 mois : clients, commandes, chiffre d’affaires, valeur par client, taux de retour.', 'props' => array() ),
+			'boost_advice'    => array( 'level' => 'read', 'desc' => 'Publications récentes qui méritent un boost payant, avec la raison et le budget conseillé (rien n’est dépensé).', 'props' => array() ),
 			'upcoming_events' => array( 'level' => 'read', 'desc' => 'Temps forts commerciaux à venir.', 'props' => array( 'days' => $i ) ),
 			'create_draft'    => array( 'level' => 'draft', 'desc' => 'Crée un brouillon par compte (rien n’est publié). texts : un texte par réseau, ex. {"facebook":"…","linkedin":"…"}. accounts : ids précis (sinon tous les comptes de ces réseaux). source_id : contenu du site, pour son image et son lien.', 'props' => array( 'texts' => array( 'type' => 'object', 'additionalProperties' => $s ), 'accounts' => array( 'type' => 'array', 'items' => $i ), 'link' => $s, 'title' => $s, 'source_id' => $i ), 'required' => array( 'texts' ) ),
 			'update_draft'    => array( 'level' => 'draft', 'desc' => 'Modifie le texte d’un brouillon.', 'props' => array( 'id' => $i, 'text' => $s ), 'required' => array( 'id', 'text' ) ),
+			'translate_post'  => array( 'level' => 'draft', 'desc' => 'Traduit une publication en brouillons pour les comptes du même réseau dans la langue demandée (code : en, es…), avec le lien vers la page traduite si elle existe.', 'props' => array( 'id' => $i, 'lang' => $s ), 'required' => array( 'id', 'lang' ) ),
 			'schedule_post'   => array( 'level' => 'schedule', 'desc' => 'Programme un brouillon. date : « AAAA-MM-JJ HH:MM » (heure du site, au moins 10 minutes plus tard) ou « best » pour le meilleur créneau libre. Demande toujours l’accord de l’utilisateur avant.', 'props' => array( 'id' => $i, 'date' => $s ), 'required' => array( 'id', 'date' ) ),
 			'unschedule_post' => array( 'level' => 'schedule', 'desc' => 'Remet une publication programmée en brouillon.', 'props' => array( 'id' => $i ), 'required' => array( 'id' ) ),
 		);
@@ -278,6 +280,25 @@ class MYIAS_MCP {
 			$rows[] = array( 'network' => MYIAS_Shop::net_label( $k ) ) + $r + array( 'per_customer' => $r['customers'] ? round( $r['revenue'] / $r['customers'], 2 ) : 0 );
 		}
 		return array( 'period' => '12 mois', 'total' => $v['total'], 'networks' => $rows );
+	}
+
+	private static function tool_boost_advice( array $a ) {
+		if ( ! MYIAS_Plan::can( 'roi' ) ) {
+			return new WP_Error( 'myias', 'Boost conseillé : MyIASocial Pro.' );
+		}
+		$out = array();
+		foreach ( MYIAS_Boost::candidates( 3 ) as $x ) {
+			$out[] = self::post_out( $x['post'] ) + array( 'why' => $x['why'], 'budget_eur' => $x['budget']['total'], 'days' => $x['budget']['days'] );
+		}
+		return array( 'candidates' => $out );
+	}
+
+	private static function tool_translate_post( array $a ) {
+		if ( ! MYIAS_Plan::can( 'agents' ) ) {
+			return new WP_Error( 'myias', 'Traduction : MyIASocial Pro.' );
+		}
+		$r = MYIAS_Lang::translate( (int) ( is_scalar( $a['id'] ?? null ) ? $a['id'] : 0 ), is_string( $a['lang'] ?? null ) ? $a['lang'] : '' );
+		return is_wp_error( $r ) ? $r : array( 'created' => array_map( 'intval', $r ), 'status' => 'draft' );
 	}
 
 	private static function tool_upcoming_events( array $a ) {

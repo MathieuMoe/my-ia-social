@@ -119,7 +119,9 @@ class MYIAS_Agents {
 
 	/** Brouillons à partir d'une rédaction du Studio. */
 	public static function drafts( array $gen, array $accounts, array $data ) {
-		$texts = array();
+		// Comptes d'une autre langue : versions traduites ensuite (si activé).
+		$accounts = MYIAS_Lang::main_accounts( $accounts );
+		$texts    = array();
 		foreach ( $gen['variants'] as $net => $v ) {
 			$texts[ $net ] = $v['text'];
 		}
@@ -131,7 +133,7 @@ class MYIAS_Agents {
 		}
 		$src   = $gen['source'] ?? array();
 		$first = reset( $gen['variants'] );
-		return MYIAS_Posts::create(
+		$ids   = MYIAS_Posts::create(
 			$data + array(
 				'accounts' => $ids,
 				'texts'    => $texts,
@@ -143,6 +145,7 @@ class MYIAS_Agents {
 				'ai'       => 1,
 			)
 		);
+		return array_merge( $ids, MYIAS_Lang::fan_out( $ids ) );
 	}
 
 	/* ------------------------------------------------------------------ Bilan du lundi */
@@ -170,6 +173,10 @@ class MYIAS_Agents {
 			$block += MYIAS_Guard::blocking( MYIAS_Guard::check( $p ) ) ? 1 : 0;
 		}
 		$lines[] = 'Semaine à venir : ' . count( $next ) . ' publications programmées sur ' . count( $days ) . ' jour(s) sur 7' . ( $block ? ', dont ' . $block . ' bloquée(s) par le garde-fou' : '' ) . '.';
+		$boost = MYIAS_Plan::can( 'roi' ) ? MYIAS_Boost::candidates( 1 ) : array();
+		if ( $boost ) {
+			$lines[] = 'Boost conseillé (' . $boost[0]['budget']['total'] . ' € sur 5 jours) : « ' . wp_trim_words( $boost[0]['post']['content'], 12 ) . ' » — ' . implode( ', ', $boost[0]['why'] ) . '.';
+		}
 		if ( class_exists( 'MYIAS_Inbox' ) && ( $n = MYIAS_Inbox::count_new() ) ) {
 			$lines[] = $n . ' message(s) en attente de réponse.';
 		}
@@ -237,13 +244,17 @@ class MYIAS_Agents {
 		$trends = self::trends();
 		$events = MYIAS_Advisor::events( 30 );
 		$items  = self::unshared();
+		$asked  = MYIAS_Trends::visitor_questions( 14, 10 );
 		$user   = 'Tendances de recherche Google aujourd’hui : ' . ( $trends ? implode( ' ; ', $trends ) : 'indisponibles' ) . "\n"
 			. 'Temps forts des 30 prochains jours : ' . ( $events ? implode( ' ; ', array_map( function ( $e ) {
 				return $e['label'] . ' (' . $e['date'] . ')';
 			}, $events ) ) : 'aucun' ) . "\n"
 			. "Contenus du site jamais partagés :\n" . ( $items ? implode( "\n", array_map( function ( $i ) {
 				return '- ' . $i['type'] . ' #' . $i['id'] . ' : ' . $i['title'];
-			}, $items ) ) : 'aucun' );
+			}, $items ) ) : 'aucun' )
+			. ( $asked ? "\nQuestions posées par les visiteurs du site cette quinzaine (réponses utiles à publier) :\n" . implode( "\n", array_map( function ( $q ) {
+				return '- ' . $q['q'] . ' (' . $q['n'] . ' fois)';
+			}, $asked ) ) : '' );
 		$j      = MYIAS_Studio::ask_json(
 			'Tu es le responsable des réseaux sociaux de cette entreprise. ' . MYIAS_Studio::brand()
 			. 'Choisis au plus 3 sujets de publication vraiment utiles pour cette marque cette semaine. N’utilise une tendance que si le lien avec la marque est évident et de bon goût (jamais un drame, un fait divers, la politique ou un décès). Préfère un contenu du site quand il colle à un temps fort. '

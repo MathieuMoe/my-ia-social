@@ -26,6 +26,7 @@ class MYIAS_Agency {
 		} );
 		add_action( 'template_redirect', array( __CLASS__, 'front' ), 0 );
 		add_action( 'myias_daily', array( __CLASS__, 'monthly' ) );
+		add_action( 'myias_hourly', array( __CLASS__, 'team_notify' ) );
 		if ( get_option( 'myias_agency_db' ) !== self::DB ) {
 			self::install();
 		}
@@ -77,7 +78,7 @@ class MYIAS_Agency {
 	/* ------------------------------------------------------------------ Réglages */
 
 	public static function opt( $k ) {
-		$d = array( 'agency_name' => '', 'agency_logo' => 0, 'agency_color' => '#7c3aed', 'agency_client' => '', 'agency_monthly' => 0, 'agency_email' => '', 'relay_server' => '' );
+		$d = array( 'agency_name' => '', 'agency_logo' => 0, 'agency_color' => '#7c3aed', 'agency_client' => '', 'agency_monthly' => 0, 'agency_email' => '', 'relay_server' => '', 'portal_on' => 0 );
 		return MYIAS_Settings::get( $k, $d[ $k ] ?? '' );
 	}
 
@@ -101,7 +102,7 @@ class MYIAS_Agency {
 	}
 
 	private static function in( $k ) {
-		return isset( $_POST[ $k ] ) && is_string( $_POST[ $k ] ) ? sanitize_text_field( wp_unslash( $_POST[ $k ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		return isset( $_POST[ $k ] ) && is_scalar( $_POST[ $k ] ) ? sanitize_text_field( wp_unslash( (string) $_POST[ $k ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 	}
 
 	/** Tous les formulaires de ces pages. */
@@ -111,7 +112,7 @@ class MYIAS_Agency {
 		}
 		check_admin_referer( 'myias_agency' );
 		$do = sanitize_key( self::in( 'do' ) );
-		if ( in_array( $do, array( 'team_add', 'team_del', 'brand', 'relay', 'mcp' ), true ) && ! current_user_can( 'manage_options' ) ) {
+		if ( in_array( $do, array( 'team_add', 'team_del', 'team_ok', 'team_set', 'brand', 'relay', 'mcp', 'portal' ), true ) && ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Accès refusé.' );
 		}
 		if ( ! MYIAS_Plan::pro() && ! in_array( $do, array( 'review_close', 'team_del' ), true ) ) {
@@ -128,7 +129,35 @@ class MYIAS_Agency {
 				self::back( 'review', 'Lien désactivé. Les publications non validées restent en brouillon.' );
 				break;
 			case 'team_add':
-				self::back( 'team', self::team_add( self::in( 'name' ) ) ? 'Collaborateur ajouté : envoyez-lui son lien personnel.' : 'Indiquez un nom.' );
+				$nid = self::team_add( self::in( 'name' ), sanitize_email( self::in( 'email' ) ) );
+				if ( $nid ) {
+					self::welcome( self::team()[ $nid ] );
+				}
+				self::back( 'team', $nid ? ( self::team()[ $nid ]['email'] ? 'Collaborateur ajouté : son lien lui a été envoyé.' : 'Collaborateur ajouté : envoyez-lui son lien personnel.' ) : 'Indiquez un nom.' );
+				break;
+			case 'team_ok':
+				$t   = self::team();
+				$tid = (int) self::in( 'id' );
+				if ( isset( $t[ $tid ] ) ) {
+					$t[ $tid ]['pending'] = 0;
+					update_option( self::TEAM, $t, false );
+					self::welcome( $t[ $tid ] );
+				}
+				self::back( 'team', 'Inscription acceptée : son lien personnel lui a été envoyé.' );
+				break;
+			case 'team_set':
+				MYIAS_Settings::update( array( 'team_notify' => empty( $_POST['team_notify'] ) ? 0 : 1, 'team_board' => empty( $_POST['team_board'] ) ? 0 : 1 ) );
+				if ( ! empty( $_POST['newlink'] ) ) {
+					delete_option( 'myias_team_invite' );
+				}
+				self::back( 'team', ! empty( $_POST['newlink'] ) ? 'Nouveau lien d’invitation : l’ancien ne marche plus.' : 'Réglages enregistrés.' );
+				break;
+			case 'portal':
+				MYIAS_Settings::update( array( 'portal_on' => empty( $_POST['portal_on'] ) ? 0 : 1 ) );
+				if ( ! empty( $_POST['newlink'] ) || ! preg_match( '/^[a-f0-9]{32}$/', (string) get_option( 'myias_portal', '' ) ) ) {
+					update_option( 'myias_portal', bin2hex( random_bytes( 16 ) ), false );
+				}
+				self::back( 'agency', 'Espace client enregistré.' );
 				break;
 			case 'team_del':
 				$t = self::team();
@@ -346,7 +375,7 @@ class MYIAS_Agency {
 		return is_array( $t ) ? $t : array();
 	}
 
-	public static function team_add( $name ) {
+	public static function team_add( $name, $email = '', $pending = 0 ) {
 		$name = mb_substr( trim( $name ), 0, 60 );
 		if ( '' === $name ) {
 			return false;
@@ -354,17 +383,38 @@ class MYIAS_Agency {
 		$t     = self::team();
 		$id    = (int) get_option( 'myias_team_last', 0 ) + 1; // Jamais réutilisé : les anciens résultats restent distincts.
 		$token = bin2hex( random_bytes( 20 ) );
-		$t[ $id ] = array( 'name' => $name, 'hash' => hash( 'sha256', $token ), 'token' => MYIAS_Settings::encrypt( $token ) );
+		$t[ $id ] = array( 'name' => $name, 'email' => is_email( $email ) ? $email : '', 'pending' => $pending ? 1 : 0, 'notify' => 1, 'added' => time(), 'hash' => hash( 'sha256', $token ), 'token' => MYIAS_Settings::encrypt( $token ) );
 		update_option( self::TEAM, $t, false );
 		update_option( 'myias_team_last', $id, false );
-		return true;
+		return $id;
 	}
 
-	public static function member( $token ) {
+	/** Adresse personnelle d'un collaborateur. */
+	public static function member_url( array $m ) {
+		return add_query_arg( 'myias_team', MYIAS_Settings::decrypt( $m['token'] ), home_url( '/' ) );
+	}
+
+	/** Lien d'inscription à envoyer à l'équipe (chaque inscription attend votre accord). */
+	public static function invite_url() {
+		$t = (string) get_option( 'myias_team_invite', '' );
+		if ( ! preg_match( '/^[a-f0-9]{24}$/', $t ) ) {
+			$t = bin2hex( random_bytes( 12 ) );
+			update_option( 'myias_team_invite', $t, false );
+		}
+		return add_query_arg( 'myias_join', $t, home_url( '/' ) );
+	}
+
+	public static function welcome( array $m ) {
+		if ( ! empty( $m['email'] ) ) {
+			wp_mail( $m['email'], '[' . self::agency_name() . '] Votre page pour partager nos publications', 'Bonjour ' . $m['name'] . ",\n\nVoici votre page personnelle : vous y trouverez nos publications à partager, avec votre lien suivi (vos clics et ventes vous sont attribués).\n" . self::member_url( $m ) . "\n\nGardez ce lien pour vous.\n\n" . self::agency_name() );
+		}
+	}
+
+	public static function member( $token, $with_pending = false ) {
 		$h = hash( 'sha256', $token );
 		foreach ( self::team() as $id => $m ) {
 			if ( hash_equals( (string) $m['hash'], $h ) ) {
-				return array( 'id' => (int) $id ) + $m;
+				return ! empty( $m['pending'] ) && ! $with_pending ? null : array( 'id' => (int) $id ) + $m;
 			}
 		}
 		return null;
@@ -383,17 +433,66 @@ class MYIAS_Agency {
 		return $l ? $l['url'] : $p['link'];
 	}
 
-	public static function team_stats( $id ) {
+	/** Résultats d'un collaborateur (depuis une date UTC, ou depuis toujours). Points : clic 1, contact 5, vente 10. */
+	public static function team_stats( $id, $since = '' ) {
 		global $wpdb;
 		$l = MYIAS_DB::t( 'links' );
 		$c = MYIAS_DB::t( 'conversions' );
 		$k = $wpdb->esc_like( 'Équipe #' . (int) $id . ' · ' ) . '%';
-		$a = $wpdb->get_row( $wpdb->prepare( "SELECT COUNT(*) links, COALESCE(SUM(clicks),0) clicks FROM $l WHERE label LIKE %s", $k ), ARRAY_A ); // phpcs:ignore WordPress.DB
-		$b = $wpdb->get_row( $wpdb->prepare( "SELECT SUM(c.kind = 'order') orders, SUM(c.kind <> 'order') leads, COALESCE(SUM(c.amount),0) revenue FROM $c c INNER JOIN $l l ON l.id = c.link_id WHERE l.label LIKE %s", $k ), ARRAY_A ); // phpcs:ignore WordPress.DB
-		return array( 'links' => (int) ( $a['links'] ?? 0 ), 'clicks' => (int) ( $a['clicks'] ?? 0 ), 'orders' => (int) ( $b['orders'] ?? 0 ), 'leads' => (int) ( $b['leads'] ?? 0 ), 'revenue' => (float) ( $b['revenue'] ?? 0 ) );
+		if ( $since ) {
+			$a = $wpdb->get_row( $wpdb->prepare( "SELECT COUNT(DISTINCT l.id) links, COUNT(k.id) clicks FROM $l l LEFT JOIN " . MYIAS_DB::t( 'clicks' ) . " k ON k.link_id = l.id AND k.at >= %s WHERE l.label LIKE %s", $since, $k ), ARRAY_A ); // phpcs:ignore WordPress.DB
+			$b = $wpdb->get_row( $wpdb->prepare( "SELECT SUM(c.kind = 'order') orders, SUM(c.kind <> 'order') leads, COALESCE(SUM(c.amount),0) revenue FROM $c c INNER JOIN $l l ON l.id = c.link_id WHERE l.label LIKE %s AND c.at >= %s", $k, $since ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		} else {
+			$a = $wpdb->get_row( $wpdb->prepare( "SELECT COUNT(*) links, COALESCE(SUM(clicks),0) clicks FROM $l WHERE label LIKE %s", $k ), ARRAY_A ); // phpcs:ignore WordPress.DB
+			$b = $wpdb->get_row( $wpdb->prepare( "SELECT SUM(c.kind = 'order') orders, SUM(c.kind <> 'order') leads, COALESCE(SUM(c.amount),0) revenue FROM $c c INNER JOIN $l l ON l.id = c.link_id WHERE l.label LIKE %s", $k ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		}
+		$o = array( 'links' => (int) ( $a['links'] ?? 0 ), 'clicks' => (int) ( $a['clicks'] ?? 0 ), 'orders' => (int) ( $b['orders'] ?? 0 ), 'leads' => (int) ( $b['leads'] ?? 0 ), 'revenue' => (float) ( $b['revenue'] ?? 0 ) );
+		return $o + array( 'points' => $o['clicks'] + 5 * $o['leads'] + 10 * $o['orders'] );
 	}
 
-	private static function money( $v ) {
+	/** Classement du mois (collaborateurs actifs). */
+	public static function leaderboard( $since = '' ) {
+		$since = $since ? $since : MYIAS_Posts::local_to_utc( wp_date( 'Y-m' ) . '-01 00:00' );
+		$rows  = array();
+		foreach ( self::team() as $id => $m ) {
+			if ( empty( $m['pending'] ) ) {
+				$rows[ $id ] = self::team_stats( $id, $since ) + array( 'name' => $m['name'] );
+			}
+		}
+		uasort( $rows, function ( $a, $b ) {
+			return array( $b['points'], $b['revenue'] ) <=> array( $a['points'], $a['revenue'] );
+		} );
+		return $rows;
+	}
+
+	/** Toutes les heures : prévient les collaborateurs des nouvelles publications à partager (une fois par jour au plus). */
+	public static function team_notify() {
+		if ( ! MYIAS_Plan::pro() || ! MYIAS_Settings::get( 'team_notify', 1 ) || (int) wp_date( 'G' ) < 9 || (int) wp_date( 'G' ) > 18 ) {
+			return;
+		}
+		$last = (int) get_option( 'myias_team_notified', 0 );
+		if ( $last > time() - 20 * HOUR_IN_SECONDS ) {
+			return;
+		}
+		$new = array_filter( MYIAS_Posts::query( array( 'status' => 'published', 'from' => gmdate( 'Y-m-d H:i:s', max( $last, time() - 3 * DAY_IN_SECONDS ) ), 'limit' => 30 ) ), function ( $p ) {
+			return '' !== (string) $p['link'];
+		} );
+		if ( ! $new ) {
+			return;
+		}
+		update_option( 'myias_team_notified', time(), false );
+		$titles = array_unique( array_map( function ( $p ) {
+			return '- ' . wp_trim_words( $p['content'], 14 );
+		}, $new ) );
+		foreach ( self::team() as $id => $m ) {
+			if ( empty( $m['pending'] ) && ! empty( $m['email'] ) && ! empty( $m['notify'] ) ) {
+				$url = self::member_url( $m );
+				wp_mail( $m['email'], '[' . self::agency_name() . '] ' . count( $titles ) . ' nouvelle(s) publication(s) à partager', 'Bonjour ' . $m['name'] . ",\n\n" . implode( "\n", array_slice( $titles, 0, 8 ) ) . "\n\nPartagez-les en un clic avec votre lien personnel :\n" . $url . "\n\nNe plus recevoir ces e-mails : " . add_query_arg( 'stop', 1, $url ) );
+			}
+		}
+	}
+
+	public static function money( $v ) {
 		$sym = function_exists( 'get_woocommerce_currency_symbol' ) ? html_entity_decode( get_woocommerce_currency_symbol() ) : '€';
 		return number_format_i18n( (float) $v, 2 ) . ' ' . $sym;
 	}
@@ -405,26 +504,35 @@ class MYIAS_Agency {
 		}
 		$admin = current_user_can( 'manage_options' );
 		$team  = self::team();
-		echo '<section class="myias-card"><h3>Vos collaborateurs</h3><p class="myias-muted">Chacun ouvre sa page personnelle, copie le texte d’une publication et la partage avec son propre lien suivi. Les clics et les ventes lui sont attribués.</p>';
-		if ( $team ) {
-			$rows = array();
-			foreach ( $team as $id => $m ) {
-				$rows[ $id ] = self::team_stats( $id ) + array( 'name' => $m['name'], 'token' => $m['token'] );
+		$month = self::leaderboard();
+		echo '<section class="myias-card"><h3>Classement du mois</h3><p class="myias-muted">Points : 1 par clic, 5 par contact, 10 par vente, grâce au lien personnel de chacun.</p>';
+		if ( $month ) {
+			$rank = 0;
+			echo '<ol class="myias-podium">';
+			foreach ( array_slice( $month, 0, 10, true ) as $r ) {
+				$rank++;
+				echo '<li><span class="myias-rank">' . ( $rank <= 3 ? array( 1 => '🥇', 2 => '🥈', 3 => '🥉' )[ $rank ] : (int) $rank ) . '</span><b>' . esc_html( $r['name'] ) . '</b><span>' . (int) $r['points'] . ' pts</span><small class="myias-muted">' . (int) $r['clicks'] . ' clics · ' . (int) $r['leads'] . ' contacts · ' . (int) $r['orders'] . ' ventes</small></li>';
 			}
-			uasort( $rows, function ( $a, $b ) {
-				return array( $b['revenue'], $b['clicks'] ) <=> array( $a['revenue'], $a['clicks'] );
-			} );
-			echo '<table class="widefat striped myias-table"><thead><tr><th>Nom</th><th>Partages préparés</th><th>Clics</th><th>Ventes</th><th>Contacts</th><th>Chiffre d’affaires</th><th>Lien personnel</th><th></th></tr></thead><tbody>';
-			foreach ( $rows as $id => $r ) {
-				echo '<tr><td><b>' . esc_html( $r['name'] ) . '</b></td><td>' . (int) $r['links'] . '</td><td>' . (int) $r['clicks'] . '</td><td>' . (int) $r['orders'] . '</td><td>' . (int) $r['leads'] . '</td><td>' . esc_html( self::money( $r['revenue'] ) ) . '</td><td>' . ( $admin ? '<input type="text" readonly class="code" onclick="this.select()" value="' . esc_attr( add_query_arg( 'myias_team', MYIAS_Settings::decrypt( $r['token'] ), home_url( '/' ) ) ) . '">' : '' ) . '</td><td>' . ( $admin ? self::form( 'team_del', '' ) . '<input type="hidden" name="id" value="' . (int) $id . '"><button class="button-link">Désactiver</button></form>' : '' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
-			}
-			echo '</tbody></table>';
+			echo '</ol>';
 		} else {
 			echo '<p class="myias-empty">Aucun collaborateur pour l’instant.</p>';
 		}
 		echo '</section>';
+		if ( $team ) {
+			echo '<section class="myias-card"><h3>Depuis le début</h3><table class="widefat striped myias-table"><thead><tr><th>Nom</th><th>Points</th><th>Clics</th><th>Ventes</th><th>Contacts</th><th>Chiffre d’affaires</th>' . ( $admin ? '<th>Lien personnel</th><th></th>' : '' ) . '</tr></thead><tbody>';
+			foreach ( $team as $id => $m ) {
+				$r = self::team_stats( $id );
+				echo '<tr><td><b>' . esc_html( $m['name'] ) . '</b>' . ( ! empty( $m['email'] ) && $admin ? '<br><small class="myias-muted">' . esc_html( $m['email'] ) . ( empty( $m['notify'] ) ? ' · ne reçoit plus les e-mails' : '' ) . '</small>' : '' ) . ( ! empty( $m['pending'] ) ? ' <span class="myias-tag is-moyen">à valider</span>' : '' ) . '</td><td>' . (int) $r['points'] . '</td><td>' . (int) $r['clicks'] . '</td><td>' . (int) $r['orders'] . '</td><td>' . (int) $r['leads'] . '</td><td>' . esc_html( self::money( $r['revenue'] ) ) . '</td>';
+				if ( $admin ) {
+					echo '<td>' . ( empty( $m['pending'] ) ? '<input type="text" readonly class="code" onclick="this.select()" value="' . esc_attr( self::member_url( $m ) ) . '">' : self::form( 'team_ok', '' ) . '<input type="hidden" name="id" value="' . (int) $id . '"><button class="button button-primary">Accepter</button></form>' ) . '</td><td>' . self::form( 'team_del', '' ) . '<input type="hidden" name="id" value="' . (int) $id . '"><button class="button-link">' . ( ! empty( $m['pending'] ) ? 'Refuser' : 'Désactiver' ) . '</button></form></td>'; // phpcs:ignore WordPress.Security.EscapeOutput
+				}
+				echo '</tr>';
+			}
+			echo '</tbody></table></section>';
+		}
 		if ( $admin ) {
-			echo self::form( 'team_add' ) . '<h3>Ajouter un collaborateur</h3><p><input type="text" name="name" maxlength="60" placeholder="Prénom" required> <button class="button button-primary">Ajouter</button></p></form>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo self::form( 'team_add' ) . '<h3>Ajouter un collaborateur</h3><p><input type="text" name="name" maxlength="60" placeholder="Prénom" required> <input type="email" name="email" placeholder="E-mail (facultatif)"> <button class="button button-primary">Ajouter</button></p><p class="myias-muted">Avec un e-mail, il reçoit son lien tout de suite.</p></form>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo self::form( 'team_set' ) . '<h3>Inviter toute l’équipe</h3><p class="myias-muted">Envoyez ce lien (messagerie interne, e-mail) : chacun s’inscrit, vous acceptez ici.</p><p><input type="text" readonly class="large-text code" onclick="this.select()" value="' . esc_attr( self::invite_url() ) . '"></p><label class="myias-check"><input type="checkbox" name="team_notify" value="1"' . checked( (int) MYIAS_Settings::get( 'team_notify', 1 ), 1, false ) . '> Prévenir l’équipe par e-mail des nouvelles publications à partager (une fois par jour au plus)</label><label class="myias-check"><input type="checkbox" name="team_board" value="1"' . checked( (int) MYIAS_Settings::get( 'team_board', 1 ), 1, false ) . '> Afficher le classement du mois sur leur page</label><p><button class="button button-primary">Enregistrer</button> <button class="button-link" name="newlink" value="1">Changer le lien d’invitation</button></p></form>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 	}
 
@@ -433,7 +541,9 @@ class MYIAS_Agency {
 	public static function front() {
 		$rev  = isset( $_GET['myias_review'] ) && is_string( $_GET['myias_review'] ) ? sanitize_text_field( wp_unslash( $_GET['myias_review'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$team = isset( $_GET['myias_team'] ) && is_string( $_GET['myias_team'] ) ? sanitize_text_field( wp_unslash( $_GET['myias_team'] ) ) : '';       // phpcs:ignore WordPress.Security.NonceVerification
-		if ( '' === $rev && '' === $team ) {
+		$join   = isset( $_GET['myias_join'] ) && is_string( $_GET['myias_join'] ) ? sanitize_text_field( wp_unslash( $_GET['myias_join'] ) ) : '';     // phpcs:ignore WordPress.Security.NonceVerification
+		$portal = isset( $_GET['myias_portal'] ) && is_string( $_GET['myias_portal'] ) ? sanitize_text_field( wp_unslash( $_GET['myias_portal'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( '' === $rev && '' === $team && '' === $join && '' === $portal ) {
 			return;
 		}
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
@@ -453,8 +563,27 @@ class MYIAS_Agency {
 				$r   = self::by_token( $rev );
 			}
 			echo self::review_html( $r, $say ); // phpcs:ignore WordPress.Security.EscapeOutput
+		} elseif ( '' !== $join ) {
+			echo self::join_html( $join ); // phpcs:ignore WordPress.Security.EscapeOutput
+		} elseif ( '' !== $portal ) {
+			$pdf = isset( $_GET['pdf'] ) ? sanitize_text_field( wp_unslash( $_GET['pdf'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+			if ( $pdf && self::portal_ok( $portal ) && preg_match( '/^20\d{2}-(0[1-9]|1[0-2])$/', $pdf ) ) {
+				$p = self::pdf( $pdf );
+				header( 'Content-Type: application/pdf' );
+				header( 'Content-Disposition: attachment; filename="rapport-reseaux-sociaux-' . $pdf . '.pdf"' );
+				echo $p; // phpcs:ignore WordPress.Security.EscapeOutput
+				exit;
+			}
+			echo self::portal_html( self::portal_ok( $portal ) ); // phpcs:ignore WordPress.Security.EscapeOutput
 		} else {
 			$m = preg_match( '/^[a-f0-9]{40}$/', $team ) && MYIAS_Plan::pro() ? self::member( $team ) : null;
+			if ( $m && ! empty( $_GET['stop'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				$t                       = self::team();
+				$t[ $m['id'] ]['notify'] = 0;
+				update_option( self::TEAM, $t, false );
+				echo self::shell( 'Désinscription', '<h1>C’est noté</h1><p class="m">Vous ne recevrez plus d’e-mails. Votre page reste disponible.</p>' ); // phpcs:ignore WordPress.Security.EscapeOutput
+				exit;
+			}
 			echo self::team_html( $m ); // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 		exit;
@@ -522,8 +651,18 @@ class MYIAS_Agency {
 		if ( ! $m ) {
 			return self::shell( 'Lien non valable', '<h1>Ce lien n’est plus valable</h1>' );
 		}
-		$o = '<h1>Bonjour ' . esc_html( $m['name'] ) . '</h1><p class="m">Partagez les publications de l’entreprise avec votre lien personnel : copiez le texte, puis publiez-le sur votre profil.</p>';
-		$n = 0;
+		$o    = '<h1>Bonjour ' . esc_html( $m['name'] ) . '</h1><p class="m">Partagez les publications de l’entreprise avec votre lien personnel : copiez le texte, puis publiez-le sur votre profil.</p>';
+		$n    = 0;
+		$seen = array();
+		if ( MYIAS_Settings::get( 'team_board', 1 ) ) {
+			$board = self::leaderboard();
+			$me    = $board[ $m['id'] ] ?? array( 'points' => 0, 'clicks' => 0, 'orders' => 0 );
+			$o    .= '<section class="c"><div class="h">Ce mois-ci : ' . (int) $me['points'] . ' points <small>' . (int) $me['clicks'] . ' clics · ' . (int) $me['orders'] . ' ventes</small></div><ol>';
+			foreach ( array_slice( $board, 0, 5, true ) as $bid => $r ) {
+				$o .= '<li' . ( $bid === $m['id'] ? ' style="font-weight:700"' : '' ) . '>' . esc_html( $r['name'] ) . ' — ' . (int) $r['points'] . ' pts</li>';
+			}
+			$o .= '</ol></section>';
+		}
 		foreach ( MYIAS_Posts::query( array( 'status' => 'published', 'from' => gmdate( 'Y-m-d H:i:s', time() - 45 * DAY_IN_SECONDS ), 'limit' => 60 ) ) as $p ) {
 			if ( ! $p['link'] || isset( $seen[ $p['group_key'] ] ) ) {
 				continue;
@@ -541,6 +680,96 @@ class MYIAS_Agency {
 			$o .= '<p class="c">Aucune publication avec un lien à partager ces 45 derniers jours.</p>';
 		}
 		return self::shell( 'À partager', $o . '<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-t]");if(!b){return;}var d=function(){b.textContent="Copié ✓";};if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(b.dataset.t).then(d);}else{var t=document.createElement("textarea");t.value=b.dataset.t;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();d();}});</script>' );
+	}
+
+	/** Page d'inscription d'un collaborateur (lien d'invitation). */
+	public static function join_html( $token ) {
+		$ok = MYIAS_Plan::pro() && preg_match( '/^[a-f0-9]{24}$/', $token ) && hash_equals( (string) get_option( 'myias_team_invite', '' ), $token );
+		if ( ! $ok ) {
+			return self::shell( 'Lien non valable', '<h1>Ce lien n’est plus valable</h1>' );
+		}
+		$done = '';
+		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
+			$name  = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+			$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+			$trap  = ! empty( $_POST['website'] ); // phpcs:ignore WordPress.Security.NonceVerification
+			$wait  = count( array_filter( self::team(), function ( $m ) {
+				return ! empty( $m['pending'] );
+			} ) );
+			if ( $trap || '' === $name || ! is_email( $email ) ) {
+				$done = '<p class="k w">Indiquez votre prénom et une adresse e-mail valide.</p>';
+			} elseif ( $wait >= 30 ) {
+				$done = '<p class="k w">Trop d’inscriptions en attente : réessayez plus tard.</p>';
+			} else {
+				foreach ( self::team() as $m ) {
+					if ( ! empty( $m['email'] ) && strtolower( $m['email'] ) === strtolower( $email ) ) {
+						return self::shell( 'Inscription', '<h1>Déjà inscrit</h1><p class="m">Votre demande est déjà enregistrée.</p>' );
+					}
+				}
+				self::team_add( $name, $email, 1 );
+				$to = MYIAS_Settings::get( 'report_email', '' );
+				wp_mail( $to ? $to : get_option( 'admin_email' ), '[MyIASocial] Nouvelle inscription à l’équipe : ' . $name, $name . ' (' . $email . ") souhaite partager vos publications.\n\nAccepter ou refuser : " . MYIAS_Admin::url( 'team' ) );
+				return self::shell( 'Inscription', '<h1>Merci ' . esc_html( $name ) . '</h1><p class="m">Votre inscription est enregistrée. Vous recevrez votre lien personnel par e-mail dès qu’elle sera acceptée.</p>' );
+			}
+		}
+		return self::shell( 'Rejoindre l’équipe', '<h1>Partagez nos publications</h1><p class="m">Inscrivez-vous pour recevoir votre page personnelle : chaque partage avec votre lien compte dans le classement de l’équipe.</p>' . $done . '<form method="post" class="c"><p><input type="text" name="name" maxlength="60" placeholder="Prénom" required aria-label="Prénom"></p><p><input type="text" name="email" placeholder="E-mail professionnel" required aria-label="E-mail"></p><p style="position:absolute;left:-9999px"><input type="text" name="website" tabindex="-1" autocomplete="off"></p><button>M’inscrire</button></form>' );
+	}
+
+	/* ------------------------------------------------------------------ Espace client */
+
+	public static function portal_url() {
+		$t = (string) get_option( 'myias_portal', '' );
+		return preg_match( '/^[a-f0-9]{32}$/', $t ) ? add_query_arg( 'myias_portal', $t, home_url( '/' ) ) : '';
+	}
+
+	public static function portal_ok( $token ) {
+		$t = (string) get_option( 'myias_portal', '' );
+		return MYIAS_Plan::pro() && MYIAS_Settings::get( 'portal_on', 0 ) && preg_match( '/^[a-f0-9]{32}$/', $t ) && hash_equals( $t, (string) $token );
+	}
+
+	public static function portal_html( $ok ) {
+		if ( ! $ok ) {
+			return self::shell( 'Lien non valable', '<h1>Cet espace n’est plus accessible</h1><p class="m">Demandez un nouveau lien à votre interlocuteur.</p>' );
+		}
+		$client = (string) self::opt( 'agency_client' );
+		$client = $client ? $client : wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+		$s      = MYIAS_Metrics::summary( 30 );
+		$b      = MYIAS_Metrics::summary( 30, 30 )['totals'];
+		$t      = $s['totals'];
+		$tile   = function ( $label, $now, $before, $fmt = null ) {
+			$d = $before > 0 ? sprintf( '%+d %%', round( 100 * ( $now - $before ) / $before ) ) : '';
+			return '<div class="c" style="margin:0"><small class="m">' . esc_html( $label ) . '</small><div style="font-size:24px;font-weight:700">' . esc_html( $fmt ? $fmt( $now ) : number_format_i18n( $now ) ) . '</div><small style="color:' . ( $now >= $before ? '#15803d' : '#b45309' ) . '">' . esc_html( $d ) . '</small></div>';
+		};
+		$o  = '<h1>' . esc_html( $client ) . '</h1><p class="m">Vos réseaux sociaux, mis à jour en continu · 30 derniers jours comparés aux 30 précédents.</p>';
+		$o .= '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">' . $tile( 'Publications', $t['posts'], $b['posts'] ) . $tile( 'Audience touchée', $t['audience'], $b['audience'] ) . $tile( 'Réactions', $t['engagement'], $b['engagement'] ) . $tile( 'Clics vers le site', $t['all_clicks'], $b['all_clicks'] ) . $tile( 'Ventes', $t['all_orders'], $b['all_orders'] ) . $tile( 'Chiffre d’affaires', $t['all_revenue'], $b['all_revenue'], array( __CLASS__, 'money' ) ) . '</div>';
+		$open = self::open_reviews();
+		if ( $open ) {
+			$o .= '<h2>À valider</h2>';
+			foreach ( $open as $r ) {
+				$n  = count( wp_list_filter( json_decode( (string) $r['items'], true ) ?: array(), array( 'state' => 'pending' ) ) );
+				$o .= '<p class="c"><a class="b" href="' . esc_url( self::review_url( MYIAS_Settings::decrypt( $r['token'] ) ) ) . '">Relire ' . (int) $n . ' publication(s)</a> <small class="m">demandé le ' . esc_html( MYIAS_Posts::utc_to_local( $r['created_at'], 'j F' ) ) . '</small></p>';
+			}
+		}
+		$next = MYIAS_Posts::query( array( 'status' => array( 'scheduled' ), 'to' => gmdate( 'Y-m-d H:i:s', time() + 14 * DAY_IN_SECONDS ), 'order' => 'asc', 'limit' => 40 ) );
+		$o   .= '<h2>Prochaines publications</h2>';
+		if ( ! $next ) {
+			$o .= '<p class="c m">Rien de programmé dans les 14 jours.</p>';
+		}
+		foreach ( $next as $p ) {
+			$o .= '<section class="c">' . self::head_html( $p, MYIAS_Posts::utc_to_local( $p['scheduled_at'], 'l j F à H:i' ) ) . '<div class="t">' . esc_html( wp_trim_words( $p['content'], 60 ) ) . '</div></section>';
+		}
+		if ( $s['top'] ) {
+			$o .= '<h2>Ce qui a le mieux marché</h2>';
+			foreach ( array_slice( $s['top'], 0, 3 ) as $x ) {
+				$o .= '<section class="c">' . self::head_html( $x['post'], MYIAS_Posts::utc_to_local( $x['post']['published_at'], 'j F' ) ) . '<div class="t">' . esc_html( wp_trim_words( $x['post']['content'], 40 ) ) . '</div><small class="m">' . (int) $x['kpi']['engagement'] . ' réactions · ' . (int) $x['kpi']['clicks'] . ' clics' . ( $x['post']['remote_url'] ? ' · <a href="' . esc_url( $x['post']['remote_url'] ) . '" target="_blank" rel="noopener">voir</a>' : '' ) . '</small></section>';
+			}
+		}
+		$o .= '<h2>Rapports mensuels</h2><p class="g">';
+		for ( $i = 1; $i <= 6; $i++ ) {
+			$m  = gmdate( 'Y-m', strtotime( wp_date( 'Y-m' ) . '-01 -' . $i . ' month' ) );
+			$o .= '<a class="b s" href="' . esc_url( add_query_arg( 'pdf', $m, self::portal_url() ) ) . '">' . esc_html( wp_date( 'F Y', strtotime( $m . '-15 12:00 UTC' ) ) ) . '</a>';
+		}
+		return self::shell( 'Espace client — ' . $client, $o . '</p>' );
 	}
 
 	/* ------------------------------------------------------------------ Rapport mensuel PDF */
@@ -797,6 +1026,8 @@ class MYIAS_Agency {
 		$logo = (int) self::opt( 'agency_logo' );
 		echo self::form( 'brand' ) . '<h3>Vos couleurs</h3><p class="myias-muted">Utilisées dans le rapport, la page de validation du client et la page de vos collaborateurs.</p><div class="myias-row2"><label>Nom affiché<input type="text" name="agency_name" maxlength="80" value="' . esc_attr( self::opt( 'agency_name' ) ) . '" placeholder="' . esc_attr( get_bloginfo( 'name' ) ) . '"></label><label>Nom du client (rapport)<input type="text" name="agency_client" maxlength="80" value="' . esc_attr( self::opt( 'agency_client' ) ) . '" placeholder="' . esc_attr( get_bloginfo( 'name' ) ) . '"></label><label>Couleur<input type="color" name="agency_color" value="' . esc_attr( self::color() ) . '"></label></div><p><input type="hidden" name="agency_logo" value="' . (int) $logo . '"><span class="myias-logo-prev">' . ( $logo ? wp_get_attachment_image( $logo, 'medium' ) : '' ) . '</span> <button type="button" class="button" id="myias-logo-pick">Choisir le logo</button> <button type="button" class="button-link" id="myias-logo-del">Retirer</button></p><label class="myias-check"><input type="checkbox" name="agency_monthly" value="1"' . checked( self::opt( 'agency_monthly' ), 1, false ) . '> Envoyer le rapport automatiquement au début de chaque mois</label><label class="myias-block">à l’adresse <input type="email" name="agency_email" value="' . esc_attr( self::opt( 'agency_email' ) ) . '"></label><p><button class="button button-primary">Enregistrer</button></p></form>'; // phpcs:ignore WordPress.Security.EscapeOutput
 
+		$purl = self::portal_url();
+		echo self::form( 'portal' ) . '<h3>Espace client</h3><p class="myias-muted">Une page privée pour votre client, toujours à jour : chiffres des 30 derniers jours, publications à venir, validations en attente et rapports PDF. Aucun compte WordPress nécessaire.</p><label class="myias-check"><input type="checkbox" name="portal_on" value="1"' . checked( (int) self::opt( 'portal_on' ), 1, false ) . '> Activer l’espace client</label>' . ( $purl && self::opt( 'portal_on' ) ? '<p><input type="text" readonly class="large-text code" onclick="this.select()" value="' . esc_attr( $purl ) . '"></p>' : '' ) . '<p><button class="button button-primary">Enregistrer</button>' . ( $purl ? ' <button class="button-link" name="newlink" value="1">Changer l’adresse secrète</button>' : '' ) . '</p></form>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		$own = (string) self::opt( 'relay_server' );
 		echo self::form( 'relay' ) . '<h3>Votre propre serveur de connexion <span class="myias-tag">avancé</span></h3><p class="myias-muted">Par défaut, Facebook, Instagram, LinkedIn… se connectent par mam-com.com. Une agence peut utiliser ses propres applications : installez le paquet « myiasocial-relay » sur votre hébergement, remplissez son config.php, puis indiquez son adresse. Laissez vide pour revenir à mam-com.com.</p><p><input type="url" name="relay_server" class="regular-text" placeholder="https://connexion.mon-agence.fr" value="' . esc_attr( $own ) . '"' . ( defined( 'MYIAS_RELAY_SERVER' ) && MYIAS_RELAY_SERVER ? ' disabled' : '' ) . '> <button class="button">Vérifier et enregistrer</button></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		if ( $own ) {

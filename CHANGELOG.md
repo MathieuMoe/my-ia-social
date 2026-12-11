@@ -1,5 +1,15 @@
 # Journal des versions — MyIASocial
 
+## 1.3.0 — 11 décembre 2026
+
+- **Publicité** (Pro) : boost conseillé (publications qui marchent déjà sans publicité, budget prudent), saisie de la dépense, effet mesuré 7 jours avant / après.
+- **Tendances** : tendances Google du jour, temps forts, questions des visiteurs (My IAssistant) et sujets sans page → brouillons en un clic avec le produit qui s’y prête.
+- **Ambassadeurs** (Pro) : classement mensuel à points (clic 1, contact 5, vente 10), lien d’invitation avec validation, e-mail quotidien des publications à partager, désinscription.
+- **Espace client** (Pro) : page privée à jour (chiffres 30 jours, publications à venir, validations, rapports PDF).
+- **My IA Doctor** : page liée en panne ou lente, ou client qui signale une panne en commentaire → transmis via `myia_visitor_issue`.
+- **Langues** (Pro) : langue par compte, traduction IA vers les comptes des autres langues, liens vers la page traduite (Polylang, WPML) ; versions traduites automatiques au choix.
+- Claude et ChatGPT : outils `boost_advice` et `translate_post`.
+
 ## 1.2.0 — 11 décembre 2026
 
 - **Garde-fou** : chaque publication est vérifiée avant de partir — prix, promotion et stock réels (WooCommerce), page liée publiée, longueur, texte à compléter, mots interdits, loi Évin (mention sanitaire ajoutée automatiquement), partenariats, allégations. Mode bloquer / avertir / désactivé. Relecture par l’IA (Pro).
