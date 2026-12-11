@@ -1,5 +1,10 @@
 # Journal des versions — MyIASocial
 
+## 2.2.0 — 11 décembre 2026
+
+- **Assistant de démarrage** (`class-myias-wizard.php`, page `start`) : étapes IA (clé enregistrée chiffrée et testée par un appel), marque (`analyze_site`, champs vides seulement, réseaux conseillés gardés dans `myias_wizard_networks`), réseaux (`MYIAS_Relay::connect_url( $network, 'start' )` : retour dans l’assistant), comptes (état, reconnexion), première publication (`MYIAS_Trends::prepare` → brouillons). Ouverture automatique une fois après activation (`myias_wizard_redirect`), sauf activation groupée ou comptes déjà connectés ; « Terminer » (`myias_wizard_done`) le range dans Configurer. Lien depuis la carte « Mise en route » du tableau de bord.
+- **Messages clairs** (`class-myias-help.php`) : `MYIAS_Help::friendly()` traduit les erreurs (validation Meta/Google en attente, autorisation manquante, annulation, blocage Google, jeton expiré, limites, comptes introuvables, TikTok non audité, crédits X, API Google non activée, média refusé, réseau injoignable) et garde le détail. Appliqué au retour de connexion du relais, aux échecs de publication et aux réponses d’erreur de l’API REST.
+
 ## 2.1.0 — 11 décembre 2026
 
 - **Google Analytics 4 et Search Console** (Pro, `class-myias-analytics.php`) : réseau de relais `analytics` (portées `analytics.readonly` et `webmasters.readonly`, même client OAuth et même adresse de retour `/callback/google` que Google) ; propriétés GA4 (Admin API `accountSummaries`) et sites Search Console listés à la connexion, propriété et site du domaine choisis d’office ; jetons chiffrés (`myias_ga`), rafraîchis par le relais.

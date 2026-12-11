@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-foreach ( array( 'settings', 'ai', 'db', 'network', 'accounts', 'posts', 'links', 'metrics', 'studio', 'advisor', 'license', 'updater', 'rest', 'admin', 'pdf', 'mcp', 'agency', 'guard', 'agents', 'inbox', 'shop', 'boost', 'trends', 'lang', 'suggest', 'triggers', 'aiact', 'seo', 'geo', 'analytics' ) as $myias_f ) {
+foreach ( array( 'settings', 'ai', 'db', 'network', 'accounts', 'posts', 'links', 'metrics', 'studio', 'advisor', 'license', 'updater', 'rest', 'admin', 'pdf', 'mcp', 'agency', 'guard', 'agents', 'inbox', 'shop', 'boost', 'trends', 'lang', 'suggest', 'triggers', 'aiact', 'seo', 'geo', 'analytics', 'help', 'wizard' ) as $myias_f ) {
 	require_once MYIAS_DIR . 'includes/class-myias-' . $myias_f . '.php';
 }
 foreach ( glob( MYIAS_DIR . 'includes/networks/class-myias-net-*.php' ) as $myias_f ) {
@@ -23,6 +23,9 @@ function myias_activate() {
 	flush_rewrite_rules();
 	myias_schedule();
 	MYIAS_Settings::site_secret();
+	if ( ! get_option( 'myias_wizard_done' ) ) {
+		update_option( 'myias_wizard_redirect', 1, false );
+	}
 }
 
 function myias_deactivate() {
@@ -67,6 +70,7 @@ add_action( 'plugins_loaded', function () {
 	MYIAS_SEO::init();
 	MYIAS_GEO::init();
 	MYIAS_Analytics::init();
+	MYIAS_Wizard::init();
 	if ( is_admin() ) {
 		MYIAS_Admin::init();
 	}

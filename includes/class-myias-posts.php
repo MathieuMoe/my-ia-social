@@ -500,7 +500,7 @@ class MYIAS_Posts {
 	/** Échec : nouvel essai (10 min puis 1 h), puis statut « Échec » et alerte. */
 	private static function fail( array $p, WP_Error $e, $retry ) {
 		$attempts = (int) $p['attempts'] + 1;
-		$row      = array( 'attempts' => $attempts, 'error' => $e->get_error_message(), 'updated_at' => MYIAS_DB::now() );
+		$row      = array( 'attempts' => $attempts, 'error' => mb_substr( MYIAS_Help::friendly( $e->get_error_message(), (string) $p['network'] ), 0, 1000 ), 'updated_at' => MYIAS_DB::now() );
 		if ( $retry && $attempts < 3 ) {
 			$row['status']       = 'scheduled';
 			$row['scheduled_at'] = gmdate( 'Y-m-d H:i:s', time() + ( 1 === $attempts ? 10 * MINUTE_IN_SECONDS : HOUR_IN_SECONDS ) );

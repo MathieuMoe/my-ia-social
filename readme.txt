@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,10 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 2.2.0 =
+* Nouveau : assistant « Bien démarrer ». Il s’ouvre à la première activation et enchaîne cinq étapes sur une seule page : connecter une IA gratuite (clé testée aussitôt), présenter sa marque (remplie par l’IA d’après le site, avec les réseaux conseillés), connecter ses réseaux en un clic (retour direct dans l’assistant), vérifier ses pages et comptes, et préparer sa première publication pour tous ses réseaux.
+* Messages clairs : les erreurs des réseaux (application en attente de validation par Meta ou Google, autorisation manquante, connexion expirée, limite d’envois, image refusée…) sont expliquées en une phrase avec la marche à suivre ; le détail technique reste affiché pour le support.
 
 = 2.1.0 =
 * Nouveau (Pro) : Google Analytics et Search Console (Résultats → Site et Google). Un clic pour connecter son compte Google (lecture seule). Vous voyez ce que font vos visiteurs venus des réseaux (visites engagées, durée, événements clés, chiffre d’affaires, par réseau et par publication) comparés aux autres sources, ce que les gens tapent sur Google pour vous trouver, les recherches où vous êtes presque en tête (publication prête en un clic) et les questions posées.

@@ -90,7 +90,7 @@ class MYIAS_REST {
 
 	private static function out( $r ) {
 		if ( is_wp_error( $r ) ) {
-			return new WP_REST_Response( array( 'ok' => false, 'message' => $r->get_error_message() ), 'myias_pro' === $r->get_error_code() || 'myias_limit' === $r->get_error_code() ? 402 : 400 );
+			return new WP_REST_Response( array( 'ok' => false, 'message' => MYIAS_Help::friendly( $r->get_error_message() ) ), 'myias_pro' === $r->get_error_code() || 'myias_limit' === $r->get_error_code() ? 402 : 400 );
 		}
 		return rest_ensure_response( array( 'ok' => true ) + ( is_array( $r ) ? $r : array( 'result' => $r ) ) );
 	}

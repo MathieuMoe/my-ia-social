@@ -147,9 +147,9 @@ class MYIAS_Relay {
 	}
 
 	/** Adresse « Connecter » d'un réseau. */
-	public static function connect_url( $network ) {
+	public static function connect_url( $network, $from = '' ) {
 		$state = wp_generate_password( 24, false );
-		set_transient( 'myias_state_' . $state, array( 'network' => $network, 'user' => get_current_user_id() ), 20 * MINUTE_IN_SECONDS );
+		set_transient( 'myias_state_' . $state, array( 'network' => $network, 'user' => get_current_user_id(), 'from' => sanitize_key( $from ) ), 20 * MINUTE_IN_SECONDS );
 		return add_query_arg(
 			array(
 				'network' => rawurlencode( $network ),
@@ -176,18 +176,19 @@ class MYIAS_Relay {
 		$err   = isset( $_GET['error'] ) ? sanitize_text_field( wp_unslash( $_GET['error'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$saved = $state ? get_transient( 'myias_state_' . $state ) : false;
 		delete_transient( 'myias_state_' . $state );
-		$back = MYIAS_Admin::url( $saved && 'analytics' === ( $saved['network'] ?? '' ) ? 'analytics' : 'networks' );
+		$back = MYIAS_Admin::url( $saved && 'analytics' === ( $saved['network'] ?? '' ) ? 'analytics' : ( $saved && 'start' === ( $saved['from'] ?? '' ) ? 'start' : 'networks' ) );
+		$net  = $saved ? (string) $saved['network'] : '';
 		if ( ! $saved || (int) $saved['user'] !== get_current_user_id() ) {
 			wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( 'Connexion expirée : recommencez.' ), $back ) );
 			exit;
 		}
 		if ( $err || ! $code ) {
-			wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( $err ? $err : 'Connexion annulée.' ), $back ) );
+			wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( MYIAS_Help::friendly( $err ? $err : 'Connexion annulée.', $net ) ), $back ) );
 			exit;
 		}
 		$r = self::post( 'token', array( 'code' => $code, 'secret' => MYIAS_Settings::site_secret(), 'network' => $saved['network'] ) );
 		if ( is_wp_error( $r ) ) {
-			wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( $r->get_error_message() ), $back ) );
+			wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( MYIAS_Help::friendly( $r->get_error_message(), $net ) ), $back ) );
 			exit;
 		}
 		if ( 'analytics' === $saved['network'] ) {
@@ -208,7 +209,7 @@ class MYIAS_Relay {
 			}
 			$n++;
 		}
-		$msg = $n ? sprintf( '%d compte(s) %s connecté(s).', $n, MYIAS_Networks::get( $saved['network'] )->label ) : ( $last ? $last : 'Aucun compte trouvé (page ou compte professionnel requis).' );
+		$msg = $n ? sprintf( '%d compte(s) %s connecté(s).', $n, MYIAS_Networks::get( $saved['network'] )->label ) : MYIAS_Help::friendly( $last ? $last : 'Aucune page ou compte professionnel trouvé.', $net );
 		wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( $msg ), $back ) );
 		exit;
 	}

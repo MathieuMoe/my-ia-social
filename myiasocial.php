@@ -3,7 +3,7 @@
  * Plugin Name:       MyIASocial
  * Plugin URI:        https://mam-com.com
  * Description:       Communication et marketing sur les réseaux sociaux avec l'IA, reliés à votre site : rédaction depuis vos articles et produits, calendrier et programmation, statistiques, clics et ventes attribués à chaque publication, calcul du retour sur investissement et conseiller IA commercial. Facebook, Instagram, Threads, LinkedIn, fiche Google, Pinterest, X, TikTok, YouTube, Bluesky, Mastodon, Telegram, Discord. Gratuit ; une clé de licence débloque la formule Pro.
- * Version:           2.1.0
+ * Version:           2.2.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Mathieu Moe
@@ -21,7 +21,7 @@ if ( defined( 'MYIAS_FILE' ) ) {
 	return;
 }
 
-define( 'MYIAS_VERSION', '2.1.0' );
+define( 'MYIAS_VERSION', '2.2.0' );
 define( 'MYIAS_FILE', __FILE__ );
 define( 'MYIAS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MYIAS_URL', plugin_dir_url( __FILE__ ) );

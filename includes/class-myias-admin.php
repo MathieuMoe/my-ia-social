@@ -401,7 +401,7 @@ class MYIAS_Admin {
 			foreach ( $steps as $st ) {
 				echo '<li class="' . ( $st[0] ? 'is-done' : '' ) . '"><a href="' . esc_url( $st[2] ) . '">' . esc_html( $st[1] ) . '</a></li>';
 			}
-			echo '</ol></section>';
+			echo '</ol><p><a class="button button-primary" href="' . esc_url( self::url( 'start' ) ) . '">Ouvrir l’assistant de démarrage</a></p></section>';
 		}
 
 		echo '<div class="myias-kpis">';
