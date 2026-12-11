@@ -221,3 +221,4 @@ ol.myias-ai-list>li.myias-ai{display:block;grid-template-columns:none}ol.myias-a
 .myias-hub-tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:0 0 6px}.myias-hub-tabs a{padding:9px 14px;text-decoration:none;color:var(--mute);font-weight:500;border-bottom:3px solid transparent;margin-bottom:-1px;border-radius:8px 8px 0 0}.myias-hub-tabs a:hover{color:var(--ink);background:#fff}.myias-hub-tabs a.is-on{color:var(--p);border-bottom-color:var(--p);background:#fff}
 .myias-hub-help{color:var(--mute);margin:8px 0 14px}
 @media (max-width:782px){.myias-hub-tabs{flex-wrap:nowrap;overflow-x:auto}.myias-hub-tabs a{white-space:nowrap}}
+.myias-hub-status a.is-bad{border-color:#fca5a5;background:#fef2f2}.myias-hub-status a.is-bad span{background:var(--bad)}.myias-hub-status a.is-todo span,.myias-hub-status a.is-ok span{min-width:18px;width:auto;padding:0 5px;border-radius:999px}

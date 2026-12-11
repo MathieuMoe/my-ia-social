@@ -1,5 +1,12 @@
 # Journal des versions — MyIASocial
 
+## 1.6.0 — 11 décembre 2026
+
+- **Partie « Créer » simplifiée** : 3 entrées au lieu de 7 — Créer une publication, Publications, Idées et campagnes.
+- **Publications** en onglets : Liste, Calendrier, Garde-fou, Validation client ; en tête, brouillons à relire, programmées, échecs et publications que le garde-fou bloquera (liens directs).
+- **Idées et campagnes** en onglets : Tendances et idées, Campagnes.
+- Les anciennes adresses des pages restent valables.
+
 ## 1.5.0 — 11 décembre 2026
 
 - **Configuration simplifiée** : « Configurer » ne contient plus que Réseaux, Réglages et Licence (8 onglets auparavant).

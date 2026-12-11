@@ -381,9 +381,10 @@ class MYIAS_Guard {
 		return $out;
 	}
 
-	public static function notice( $page ) {
-		if ( ! in_array( $page, array( 'dashboard', 'calendar', 'posts' ), true ) || 'off' === self::opt( 'guard_mode' ) ) {
-			return;
+	/** Publications programmées cette semaine que le garde-fou bloquera (mis en cache 10 min). */
+	public static function blocked_count() {
+		if ( 'off' === self::opt( 'guard_mode' ) ) {
+			return 0;
 		}
 		$n = get_transient( 'myias_guard_n' );
 		if ( false === $n ) {
@@ -393,6 +394,14 @@ class MYIAS_Guard {
 			}
 			set_transient( 'myias_guard_n', $n, 10 * MINUTE_IN_SECONDS );
 		}
+		return (int) $n;
+	}
+
+	public static function notice( $page ) {
+		if ( 'dashboard' !== $page || 'off' === self::opt( 'guard_mode' ) ) {
+			return;
+		}
+		$n = self::blocked_count();
 		if ( $n ) {
 			echo '<div class="myias-notice is-warn">Garde-fou : ' . (int) $n . ' publication' . ( $n > 1 ? 's programmées seront bloquées' : ' programmée sera bloquée' ) . ' cette semaine. <a href="' . esc_url( MYIAS_Admin::url( 'guard' ) ) . '">Voir et corriger</a></div>';
 		}

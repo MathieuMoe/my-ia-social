@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,11 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 1.6.0 =
+* Partie « Créer » simplifiée : Créer une publication, Publications, Idées et campagnes (7 entrées auparavant).
+* Publications regroupe en onglets la liste, le calendrier, le garde-fou et la validation client, avec en tête les brouillons à relire, les publications programmées, les échecs et celles que le garde-fou bloquera.
+* Idées et campagnes regroupe les tendances (avec les questions des visiteurs) et les campagnes.
 
 = 1.5.0 =
 * Configuration plus simple : le menu « Configurer » ne compte plus que Réseaux, Réglages et Licence.

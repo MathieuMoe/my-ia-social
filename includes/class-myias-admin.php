@@ -31,7 +31,8 @@ class MYIAS_Admin {
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 20 );
 		add_filter( 'submenu_file', function ( $file ) {
-			return isset( $_GET['page'] ) && self::in_hub( self::current() ) && 0 === strpos( sanitize_key( wp_unslash( $_GET['page'] ) ), 'myiasocial' ) ? self::slug( 'settings' ) : $file; // phpcs:ignore WordPress.Security.NonceVerification
+			$root = isset( $_GET['page'] ) && 0 === strpos( sanitize_key( wp_unslash( $_GET['page'] ) ), 'myiasocial' ) ? self::hub_of( self::current() ) : null; // phpcs:ignore WordPress.Security.NonceVerification
+			return $root ? self::slug( $root ) : $file;
 		} );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_post_myias_save', array( __CLASS__, 'save' ) );
@@ -67,13 +68,55 @@ class MYIAS_Admin {
 		'aiaccess'   => 'Claude et ChatGPT',
 	);
 
-	public static function in_hub( $page ) {
-		return isset( self::HUB[ $page ] );
+	/**
+	 * Entrées du menu qui regroupent plusieurs pages en onglets.
+	 * page racine => array( libellé, icône, description, onglets slug => libellé ). La racine est le premier onglet.
+	 */
+	public static function hubs() {
+		return array(
+			'settings' => array( 'Réglages', 'dashicons-admin-generic', 'Tout le paramétrage de MyIASocial, rangé par thème.', self::HUB ),
+			'posts'    => array( 'Publications', 'dashicons-list-view', 'Toutes vos publications : liste, calendrier, contrôles avant envoi et validations du client.', array( 'posts' => 'Liste', 'calendar' => 'Calendrier', 'guard' => 'Garde-fou', 'review' => 'Validation client' ) ),
+			'trends'   => array( 'Idées et campagnes', 'dashicons-lightbulb', 'Trouvez quoi publier et organisez vos temps forts.', array( 'trends' => 'Tendances et idées', 'campaigns' => 'Campagnes' ) ),
+		);
 	}
 
-	/** Onglets de Réglages réellement présents. */
-	public static function hub_tabs() {
-		return array_intersect_key( self::HUB, self::pages() );
+	/** Entrée de menu (racine) qui contient la page, ou null. */
+	public static function hub_of( $page ) {
+		foreach ( self::hubs() as $root => $h ) {
+			if ( isset( $h[3][ $page ] ) ) {
+				return $root;
+			}
+		}
+		return null;
+	}
+
+	public static function in_hub( $page ) {
+		return 'settings' === self::hub_of( $page );
+	}
+
+	/** Onglets réellement présents d'un regroupement. */
+	public static function hub_tabs( $root = 'settings' ) {
+		$h = self::hubs();
+		return isset( $h[ $root ] ) ? array_intersect_key( $h[ $root ][3], self::pages() ) : array();
+	}
+
+	/** Résumé en tête de Publications : à relire, programmées, échecs, bloquées. */
+	private static function posts_status() {
+		$c     = MYIAS_Posts::counts();
+		$block = class_exists( 'MYIAS_Guard' ) ? MYIAS_Guard::blocked_count() : 0;
+		$items = array(
+			array( 'is-todo', $c['draft'], 'brouillon' . ( $c['draft'] > 1 ? 's' : '' ) . ' à relire', self::url( 'posts', array( 'status' => 'draft' ) ) ),
+			array( 'is-ok', $c['scheduled'], 'programmée' . ( $c['scheduled'] > 1 ? 's' : '' ), self::url( 'calendar' ) ),
+			array( 'is-bad', $c['failed'], 'en échec', self::url( 'posts', array( 'status' => 'failed' ) ) ),
+			array( 'is-bad', $block, 'bloquée' . ( $block > 1 ? 's' : '' ) . ' par le garde-fou', self::url( 'guard' ) ),
+		);
+		$o = '<div class="myias-hub-status">';
+		foreach ( $items as $i ) {
+			if ( $i[1] || 'is-ok' === $i[0] ) {
+				$o .= '<a class="' . esc_attr( $i[0] ) . '" href="' . esc_url( $i[3] ) . '"><span>' . (int) $i[1] . '</span>' . esc_html( $i[2] ) . '</a>';
+			}
+		}
+		return $o . '</div>';
 	}
 
 	/** État de la configuration, en haut de Réglages. */
@@ -96,8 +139,10 @@ class MYIAS_Admin {
 	}
 
 	private static function hub_nav( $page ) {
-		$o = '<nav class="myias-hub-tabs" aria-label="Réglages">';
-		foreach ( self::hub_tabs() as $slug => $label ) {
+		$root = self::hub_of( $page );
+		$o    = '<nav class="myias-hub-tabs" aria-label="' . esc_attr( self::hubs()[ $root ][0] ) . '">';
+		foreach ( self::hub_tabs( $root ) as $slug => $label ) {
+			$label .= in_array( $slug, array( 'review', 'campaigns' ), true ) && ! MYIAS_Plan::pro() ? ' ★' : '';
 			$o .= '<a class="' . ( $slug === $page ? 'is-on' : '' ) . '" href="' . esc_url( self::url( $slug ) ) . '"' . ( $slug === $page ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
 		}
 		return $o . '</nav>';
@@ -108,13 +153,16 @@ class MYIAS_Admin {
 		add_menu_page( 'MyIASocial', 'MyIASocial', $cap, 'myiasocial', array( __CLASS__, 'render' ), 'dashicons-share-alt', 26 );
 		foreach ( self::pages() as $slug => $p ) {
 			$need = in_array( $slug, self::admin_only(), true ) ? 'manage_options' : $cap;
-			$label = 'settings' === $slug ? 'Réglages' : $p[0];
+			$hubs  = self::hubs();
+			$label = isset( $hubs[ $slug ] ) ? $hubs[ $slug ][0] : $p[0];
 			add_submenu_page( 'myiasocial', $label . ' — MyIASocial', $label, $need, self::slug( $slug ), array( __CLASS__, 'render' ) );
 		}
-		// Les sous-onglets de Réglages restent accessibles, mais n'encombrent pas le menu de WordPress.
-		foreach ( array_keys( self::HUB ) as $slug ) {
-			if ( 'settings' !== $slug ) {
-				remove_submenu_page( 'myiasocial', self::slug( $slug ) );
+		// Les onglets d'un regroupement restent accessibles, mais n'encombrent pas le menu de WordPress.
+		foreach ( self::hubs() as $root => $h ) {
+			foreach ( array_keys( $h[3] ) as $slug ) {
+				if ( $slug !== $root ) {
+					remove_submenu_page( 'myiasocial', self::slug( $slug ) );
+				}
 			}
 		}
 	}
@@ -174,10 +222,11 @@ class MYIAS_Admin {
 		$p    = self::pages()[ $page ];
 		echo '<div class="wrap myias-wrap"><h1 class="screen-reader-text">' . esc_html( $p[0] ) . '</h1><div class="myias-app">';
 		self::side( $page );
-		$hub = self::in_hub( $page );
-		echo '<main class="myias-main"><header class="myias-head"><div><h2><span class="dashicons ' . esc_attr( $hub ? 'dashicons-admin-generic' : $p[1] ) . '"></span> ' . esc_html( $hub ? 'Réglages' : $p[0] ) . '</h2><p>' . esc_html( $hub ? 'Tout le paramétrage de MyIASocial, rangé par thème.' : $p[3] ) . '</p></div>' . self::head_actions( $page ) . '</header>';
-		if ( $hub ) {
-			echo self::hub_status() . self::hub_nav( $page ) . '<p class="myias-hub-help">' . esc_html( $p[3] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		$root = self::hub_of( $page );
+		$h    = $root ? self::hubs()[ $root ] : null;
+		echo '<main class="myias-main"><header class="myias-head"><div><h2><span class="dashicons ' . esc_attr( $h ? $h[1] : $p[1] ) . '"></span> ' . esc_html( $h ? $h[0] : $p[0] ) . '</h2><p>' . esc_html( $h ? $h[2] : $p[3] ) . '</p></div>' . self::head_actions( $page ) . '</header>';
+		if ( $h ) {
+			echo ( 'settings' === $root ? self::hub_status() : ( 'posts' === $root ? self::posts_status() : '' ) ) . self::hub_nav( $page ) . '<p class="myias-hub-help">' . esc_html( $p[3] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 		if ( isset( $_GET['myias_msg'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			echo '<div class="myias-notice">' . esc_html( sanitize_text_field( wp_unslash( $_GET['myias_msg'] ) ) ) . '</div>'; // phpcs:ignore WordPress.Security.NonceVerification
@@ -195,7 +244,7 @@ class MYIAS_Admin {
 	}
 
 	private static function head_actions( $page ) {
-		if ( in_array( $page, array( 'dashboard', 'calendar', 'posts', 'campaigns' ), true ) ) {
+		if ( in_array( $page, array( 'dashboard', 'calendar', 'posts', 'campaigns', 'trends', 'guard', 'review' ), true ) ) {
 			return '<a class="button button-primary myias-cta" href="' . esc_url( self::url( 'studio' ) ) . '"><span class="dashicons dashicons-plus-alt2"></span> Nouvelle publication</a>';
 		}
 		return '';
@@ -203,14 +252,24 @@ class MYIAS_Admin {
 
 	private static function side( $current ) {
 		$groups = array();
+		$hubs   = self::hubs();
 		foreach ( self::pages() as $slug => $p ) {
-			if ( ( in_array( $slug, self::admin_only(), true ) && ! current_user_can( 'manage_options' ) ) || ( self::in_hub( $slug ) && 'settings' !== $slug ) ) {
+			$root = self::hub_of( $slug );
+			if ( ( in_array( $slug, self::admin_only(), true ) && ! current_user_can( 'manage_options' ) ) || ( $root && $root !== $slug ) ) {
 				continue;
 			}
-			if ( 'settings' === $slug ) {
-				$p[0] = 'Réglages';
+			if ( isset( $hubs[ $slug ] ) ) {
+				$p[0] = $hubs[ $slug ][0];
+				$p[1] = $hubs[ $slug ][1];
 			}
 			$groups[ $p[2] ][ $slug ] = $p;
+		}
+		// Créer : l'action principale d'abord, puis les publications, puis les idées.
+		if ( isset( $groups['Créer'] ) ) {
+			$rank = array_flip( array( 'studio', 'posts', 'trends' ) );
+			uksort( $groups['Créer'], function ( $a, $b ) use ( $rank ) {
+				return ( $rank[ $a ] ?? 9 ) <=> ( $rank[ $b ] ?? 9 );
+			} );
 		}
 		$counts = MYIAS_Posts::counts();
 		$badges = array( 'posts' => $counts['failed'] ? '<em class="is-bad">' . (int) $counts['failed'] . '</em>' : ( $counts['draft'] ? '<em>' . (int) $counts['draft'] . '</em>' : '' ), 'advisor' => MYIAS_Plan::pro() ? '' : '<em class="is-pro">Pro</em>', 'campaigns' => MYIAS_Plan::pro() ? '' : '<em class="is-pro">Pro</em>' );
@@ -221,7 +280,7 @@ class MYIAS_Admin {
 		foreach ( $groups as $g => $items ) {
 			echo '<div class="myias-nav-group">' . esc_html( $g ) . '</div>';
 			foreach ( $items as $slug => $p ) {
-				echo '<a class="myias-nav-item' . ( $slug === $current || ( 'settings' === $slug && self::in_hub( $current ) ) ? ' is-on' : '' ) . '" href="' . esc_url( self::url( $slug ) ) . '"><span class="dashicons ' . esc_attr( $p[1] ) . '"></span><span>' . esc_html( $p[0] ) . '</span>' . ( $badges[ $slug ] ?? '' ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput
+				echo '<a class="myias-nav-item' . ( $slug === $current || $slug === self::hub_of( $current ) ? ' is-on' : '' ) . '" href="' . esc_url( self::url( $slug ) ) . '"><span class="dashicons ' . esc_attr( $p[1] ) . '"></span><span>' . esc_html( $p[0] ) . '</span>' . ( $badges[ $slug ] ?? '' ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			}
 		}
 		echo '</nav></aside>';
