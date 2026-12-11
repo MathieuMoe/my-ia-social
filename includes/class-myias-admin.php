@@ -22,13 +22,17 @@ class MYIAS_Admin {
 			'links'       => array( 'Liens suivis', 'dashicons-admin-links', 'Analyser', 'Liens courts du site qui comptent les clics et rattachent les ventes à leur source.' ),
 			'networks'    => array( 'Réseaux', 'dashicons-share', 'Configurer', 'Connectez vos comptes en un clic.' ),
 			'brand'       => array( 'Marque et ton', 'dashicons-megaphone', 'Configurer', 'Ce que l’IA doit savoir de votre entreprise pour écrire comme vous.' ),
-			'settings'    => array( 'Réglages', 'dashicons-admin-generic', 'Configurer', 'IA, automatisations, créneaux de publication, suivi des ventes et rapports.' ),
+			'settings'    => array( 'Intelligence artificielle', 'dashicons-admin-generic', 'Configurer', 'Les IA qui rédigent et conseillent : une seule, ou plusieurs qui prennent le relais.' ),
+			'publishing'  => array( 'Publication et suivi', 'dashicons-clock', 'Configurer', 'Brouillons automatiques, créneaux de publication, suivi des clics et des ventes, rapport de la semaine.' ),
 			'license'     => array( 'Licence', 'dashicons-awards', 'Configurer', 'Formule Pro et mises à jour.' ),
 		) );
 	}
 
 	public static function init() {
-		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 20 );
+		add_filter( 'submenu_file', function ( $file ) {
+			return isset( $_GET['page'] ) && self::in_hub( self::current() ) && 0 === strpos( sanitize_key( wp_unslash( $_GET['page'] ) ), 'myiasocial' ) ? self::slug( 'settings' ) : $file; // phpcs:ignore WordPress.Security.NonceVerification
+		} );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_post_myias_save', array( __CLASS__, 'save' ) );
 		add_action( 'admin_post_myias_campaign', array( __CLASS__, 'save_campaign' ) );
@@ -49,7 +53,54 @@ class MYIAS_Admin {
 
 	/** Pages réservées aux administrateurs. */
 	public static function admin_only() {
-		return (array) apply_filters( 'myias_admin_pages', array( 'networks', 'settings', 'license', 'brand', 'agency', 'aiaccess' ) );
+		return (array) apply_filters( 'myias_admin_pages', array( 'networks', 'settings', 'publishing', 'license', 'brand', 'agency', 'aiaccess' ) );
+	}
+
+	/** Sous-onglets de « Réglages » (une seule entrée dans le menu) : slug => libellé court. */
+	const HUB = array(
+		'settings'   => 'Intelligence artificielle',
+		'brand'      => 'Marque et ton',
+		'publishing' => 'Publication et suivi',
+		'lang'       => 'Langues',
+		'shop'       => 'Boutique',
+		'agency'     => 'Agence et rapports',
+		'aiaccess'   => 'Claude et ChatGPT',
+	);
+
+	public static function in_hub( $page ) {
+		return isset( self::HUB[ $page ] );
+	}
+
+	/** Onglets de Réglages réellement présents. */
+	public static function hub_tabs() {
+		return array_intersect_key( self::HUB, self::pages() );
+	}
+
+	/** État de la configuration, en haut de Réglages. */
+	private static function hub_status() {
+		$ai    = MYIAS_AI::chain( true );
+		$info  = $ai ? MYIAS_AI::info( $ai[0] ) : null;
+		$acc   = MYIAS_Accounts::count();
+		$brand = '' !== trim( (string) MYIAS_Settings::get( 'brand_about', '' ) );
+		$items = array(
+			array( (bool) $ai, $ai ? 'IA : ' . ( $info ? $info['label'] : $ai[0] ) . ( count( $ai ) > 1 && 'single' !== MYIAS_Settings::get( 'ai_mode', 'chain' ) ? ' + ' . ( count( $ai ) - 1 ) . ' en relais' : '' ) : 'IA à connecter', self::url( 'settings' ) ),
+			array( $acc > 0, $acc ? $acc . ' compte' . ( $acc > 1 ? 's' : '' ) . ' connecté' . ( $acc > 1 ? 's' : '' ) : 'Aucun réseau connecté', self::url( 'networks' ) ),
+			array( $brand, $brand ? 'Marque décrite' : 'Marque à décrire', self::url( 'brand' ) ),
+			array( MYIAS_Plan::pro(), MYIAS_Plan::pro() ? 'Formule Pro' : 'Formule gratuite', self::url( 'license' ) ),
+		);
+		$o = '<div class="myias-hub-status">';
+		foreach ( $items as $i ) {
+			$o .= '<a class="' . ( $i[0] ? 'is-ok' : 'is-todo' ) . '" href="' . esc_url( $i[2] ) . '"><span>' . ( $i[0] ? '✓' : '!' ) . '</span>' . esc_html( $i[1] ) . '</a>';
+		}
+		return $o . '</div>';
+	}
+
+	private static function hub_nav( $page ) {
+		$o = '<nav class="myias-hub-tabs" aria-label="Réglages">';
+		foreach ( self::hub_tabs() as $slug => $label ) {
+			$o .= '<a class="' . ( $slug === $page ? 'is-on' : '' ) . '" href="' . esc_url( self::url( $slug ) ) . '"' . ( $slug === $page ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
+		}
+		return $o . '</nav>';
 	}
 
 	public static function menu() {
@@ -57,7 +108,14 @@ class MYIAS_Admin {
 		add_menu_page( 'MyIASocial', 'MyIASocial', $cap, 'myiasocial', array( __CLASS__, 'render' ), 'dashicons-share-alt', 26 );
 		foreach ( self::pages() as $slug => $p ) {
 			$need = in_array( $slug, self::admin_only(), true ) ? 'manage_options' : $cap;
-			add_submenu_page( 'myiasocial', $p[0] . ' — MyIASocial', $p[0], $need, self::slug( $slug ), array( __CLASS__, 'render' ) );
+			$label = 'settings' === $slug ? 'Réglages' : $p[0];
+			add_submenu_page( 'myiasocial', $label . ' — MyIASocial', $label, $need, self::slug( $slug ), array( __CLASS__, 'render' ) );
+		}
+		// Les sous-onglets de Réglages restent accessibles, mais n'encombrent pas le menu de WordPress.
+		foreach ( array_keys( self::HUB ) as $slug ) {
+			if ( 'settings' !== $slug ) {
+				remove_submenu_page( 'myiasocial', self::slug( $slug ) );
+			}
 		}
 	}
 
@@ -116,7 +174,11 @@ class MYIAS_Admin {
 		$p    = self::pages()[ $page ];
 		echo '<div class="wrap myias-wrap"><h1 class="screen-reader-text">' . esc_html( $p[0] ) . '</h1><div class="myias-app">';
 		self::side( $page );
-		echo '<main class="myias-main"><header class="myias-head"><div><h2><span class="dashicons ' . esc_attr( $p[1] ) . '"></span> ' . esc_html( $p[0] ) . '</h2><p>' . esc_html( $p[3] ) . '</p></div>' . self::head_actions( $page ) . '</header>';
+		$hub = self::in_hub( $page );
+		echo '<main class="myias-main"><header class="myias-head"><div><h2><span class="dashicons ' . esc_attr( $hub ? 'dashicons-admin-generic' : $p[1] ) . '"></span> ' . esc_html( $hub ? 'Réglages' : $p[0] ) . '</h2><p>' . esc_html( $hub ? 'Tout le paramétrage de MyIASocial, rangé par thème.' : $p[3] ) . '</p></div>' . self::head_actions( $page ) . '</header>';
+		if ( $hub ) {
+			echo self::hub_status() . self::hub_nav( $page ) . '<p class="myias-hub-help">' . esc_html( $p[3] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
 		if ( isset( $_GET['myias_msg'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			echo '<div class="myias-notice">' . esc_html( sanitize_text_field( wp_unslash( $_GET['myias_msg'] ) ) ) . '</div>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
@@ -142,8 +204,11 @@ class MYIAS_Admin {
 	private static function side( $current ) {
 		$groups = array();
 		foreach ( self::pages() as $slug => $p ) {
-			if ( in_array( $slug, self::admin_only(), true ) && ! current_user_can( 'manage_options' ) ) {
+			if ( ( in_array( $slug, self::admin_only(), true ) && ! current_user_can( 'manage_options' ) ) || ( self::in_hub( $slug ) && 'settings' !== $slug ) ) {
 				continue;
+			}
+			if ( 'settings' === $slug ) {
+				$p[0] = 'Réglages';
 			}
 			$groups[ $p[2] ][ $slug ] = $p;
 		}
@@ -156,7 +221,7 @@ class MYIAS_Admin {
 		foreach ( $groups as $g => $items ) {
 			echo '<div class="myias-nav-group">' . esc_html( $g ) . '</div>';
 			foreach ( $items as $slug => $p ) {
-				echo '<a class="myias-nav-item' . ( $slug === $current ? ' is-on' : '' ) . '" href="' . esc_url( self::url( $slug ) ) . '"><span class="dashicons ' . esc_attr( $p[1] ) . '"></span><span>' . esc_html( $p[0] ) . '</span>' . ( $badges[ $slug ] ?? '' ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput
+				echo '<a class="myias-nav-item' . ( $slug === $current || ( 'settings' === $slug && self::in_hub( $current ) ) ? ' is-on' : '' ) . '" href="' . esc_url( self::url( $slug ) ) . '"><span class="dashicons ' . esc_attr( $p[1] ) . '"></span><span>' . esc_html( $p[0] ) . '</span>' . ( $badges[ $slug ] ?? '' ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			}
 		}
 		echo '</nav></aside>';
@@ -775,11 +840,17 @@ class MYIAS_Admin {
 
 	/* ------------------------------------------------------------------ Réglages */
 
-	private static function page_settings() {
+	private static function page_publishing() {
+		self::page_settings( 'pub' );
+	}
+
+	/** Réglages : $part « ai » (Intelligence artificielle) ou « pub » (Publication et suivi). */
+	private static function page_settings( $part = 'ai' ) {
 		$s = MYIAS_Settings::all() + MYIAS_Settings::defaults();
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="myias-form">';
 		wp_nonce_field( 'myias_save' );
-		echo '<input type="hidden" name="action" value="myias_save"><input type="hidden" name="section" value="settings">';
+		echo '<input type="hidden" name="action" value="myias_save"><input type="hidden" name="section" value="settings"><input type="hidden" name="part" value="' . esc_attr( 'pub' === $part ? 'pub' : 'ai' ) . '">';
+		if ( 'pub' !== $part ) {
 
 		// IA : une seule IA, ou plusieurs dans l'ordre (relais automatique en cas de quota ou de panne).
 		$chain = array_values( (array) $s['provider_chain'] );
@@ -812,6 +883,8 @@ class MYIAS_Admin {
 		}
 		echo '</ol><script>(function(){var l=document.querySelector(".myias-ai-list");if(!l){return;}var help=document.querySelector(".myias-ai-help");function mode(){var c=document.querySelector("input[name=ai_mode]:checked");return c?c.value:"chain";}function sync(){var m=mode(),n=0;l.dataset.mode=m;[].forEach.call(document.querySelectorAll(".myias-choice"),function(x){x.classList.toggle("is-on",x.querySelector("input").checked);});[].forEach.call(l.children,function(li,i){var cb=li.querySelector(".myias-ai-use");li.classList.toggle("is-on",cb.checked);li.querySelector(".myias-ai-order").value=i+1;li.querySelector(".myias-ai-rank").textContent=cb.checked&&m==="chain"?(++n):"";});if(help){help.firstChild.nodeValue=m==="single"?"Choisissez l’IA à utiliser. Google Gemini et Groq ont une offre gratuite suffisante pour commencer.":"Cochez les IA à utiliser et rangez-les avec les flèches : la première est utilisée en priorité. Google Gemini et Groq ont une offre gratuite suffisante pour commencer.";}}l.addEventListener("click",function(e){var b=e.target.closest("[data-move]");if(!b){return;}var li=b.closest("li"),d=+b.dataset.move;if(d<0&&li.previousElementSibling){l.insertBefore(li,li.previousElementSibling);}else if(d>0&&li.nextElementSibling){l.insertBefore(li.nextElementSibling,li);}sync();});l.addEventListener("change",function(e){if(e.target.classList.contains("myias-ai-use")&&e.target.checked&&mode()==="single"){[].forEach.call(l.querySelectorAll(".myias-ai-use"),function(x){if(x!==e.target){x.checked=false;}});l.insertBefore(e.target.closest("li"),l.firstChild);}sync();});[].forEach.call(document.querySelectorAll("input[name=ai_mode]"),function(r){r.addEventListener("change",function(){if(mode()==="single"){var on=l.querySelectorAll(".myias-ai-use:checked");for(var i=1;i<on.length;i++){on[i].checked=false;}}sync();});});sync();})();</script></section>';
 
+		}
+		if ( 'pub' === $part ) {
 		// Automatisations.
 		echo '<section class="myias-card" id="auto"><h3>Automatisations' . ( MYIAS_Plan::can( 'auto' ) ? '' : ' <span class="myias-tag">Pro</span>' ) . '</h3>';
 		echo '<label class="myias-check"><input type="checkbox" name="auto_draft_post" value="1"' . checked( $s['auto_draft_post'], 1, false ) . '> Nouvel article publié : l’IA prépare les publications pour les réseaux</label>';
@@ -858,7 +931,8 @@ class MYIAS_Admin {
 
 		// Rapports.
 		echo '<section class="myias-card" id="report"><h3>Rapport' . ( MYIAS_Plan::can( 'report' ) ? '' : ' <span class="myias-tag">Pro</span>' ) . '</h3><label class="myias-check"><input type="checkbox" name="report_weekly" value="1"' . checked( $s['report_weekly'], 1, false ) . '> Rapport et plan d’actions chaque semaine par e-mail</label><label>Adresse<input type="email" name="report_email" value="' . esc_attr( (string) $s['report_email'] ) . '" placeholder="' . esc_attr( get_option( 'admin_email' ) ) . '"></label>' . ( MYIAS_Plan::can( 'report' ) ? '<button type="button" class="button" id="myias-test-report">Envoyer le rapport maintenant</button>' : '' ) . '</section>';
-		echo '<p class="myias-save-sticky"><button class="button button-primary button-hero">Enregistrer les réglages</button></p></form>';
+		}
+		echo '<p class="myias-save-sticky"><button class="button button-primary button-hero">Enregistrer</button></p></form>';
 	}
 
 	/** Enregistrement des réglages et du profil de marque. */
@@ -880,6 +954,8 @@ class MYIAS_Admin {
 			wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( 'Profil de marque enregistré.' ), self::url( 'brand' ) ) );
 			exit;
 		}
+		$part = isset( $_POST['part'] ) && 'pub' === $_POST['part'] ? 'pub' : 'ai';
+		if ( 'ai' === $part ) {
 		// IA : ordre des fournisseurs cochés.
 		$use   = isset( $_POST['ai_use'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['ai_use'] ) ) : array();
 		$order = isset( $_POST['ai_order'] ) ? array_map( 'intval', (array) wp_unslash( $_POST['ai_order'] ) ) : array();
@@ -901,6 +977,10 @@ class MYIAS_Admin {
 			}
 		}
 		$v['custom_base'] = isset( $_POST['custom_base'] ) ? esc_url_raw( wp_unslash( $_POST['custom_base'] ) ) : '';
+		MYIAS_Settings::update( $v );
+		wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( 'Réglages de l’IA enregistrés.' ), self::url( 'settings' ) ) );
+		exit;
+		}
 		foreach ( array( 'auto_draft_post', 'auto_draft_product', 'auto_publish', 'recycle', 'track_links', 'report_weekly' ) as $k ) {
 			$v[ $k ] = empty( $_POST[ $k ] ) ? 0 : 1;
 		}
@@ -923,7 +1003,7 @@ class MYIAS_Admin {
 		}
 		$v['slots'] = $slots;
 		MYIAS_Settings::update( $v );
-		wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( 'Réglages enregistrés.' ), self::url( 'settings' ) ) );
+		wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( 'Réglages de publication enregistrés.' ), self::url( 'publishing' ) ) );
 		exit;
 	}
 

@@ -131,7 +131,7 @@ class MYIAS_Updater {
 		}
 		$msg = $first->get_error_message();
 		if ( '' === $msg || false !== stripos( $msg, 'unauthorized' ) || false !== stripos( $msg, 'forbidden' ) ) {
-			$msg = 'téléchargement refusé. Vérifiez que la licence est active dans MyIASocial → Réglages → Licence, puis réessayez.';
+			$msg = 'téléchargement refusé. Vérifiez que la licence est active dans MyIASocial → Licence, puis réessayez.';
 		}
 		return new WP_Error( 'myias_download', 'MyIASocial : ' . $msg );
 	}

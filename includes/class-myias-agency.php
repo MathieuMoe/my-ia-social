@@ -64,7 +64,7 @@ class MYIAS_Agency {
 				$out['team'] = array( 'Équipe', 'dashicons-groups', 'Analyser', 'Vos collaborateurs relaient les publications avec leur propre lien : voyez qui apporte des clics et des ventes.' );
 			}
 			if ( 'license' === $k ) {
-				$out['agency']   = array( 'Rapport et agence', 'dashicons-media-document', 'Configurer', 'Rapport mensuel PDF à vos couleurs et serveur de connexion.' );
+				$out['agency']   = array( 'Rapport et agence', 'dashicons-media-document', 'Configurer', 'Rapport mensuel PDF à vos couleurs, espace client et serveur de connexion des réseaux.' );
 				$out['aiaccess'] = array( 'Claude et ChatGPT', 'dashicons-rest-api', 'Configurer', 'Préparez vos publications en discutant avec votre assistant IA.' );
 			}
 			$out[ $k ] = $v;

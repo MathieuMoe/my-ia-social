@@ -1,5 +1,11 @@
 # Journal des versions — MyIASocial
 
+## 1.5.0 — 11 décembre 2026
+
+- **Configuration simplifiée** : « Configurer » ne contient plus que Réseaux, Réglages et Licence (8 onglets auparavant).
+- **Réglages** en onglets : Intelligence artificielle, Marque et ton, Publication et suivi, Langues, Boutique, Agence et rapports, Claude et ChatGPT ; état de la configuration en tête (IA, comptes, marque, formule) avec lien vers ce qui manque.
+- Ancien « Réglages » séparé en deux onglets (IA / Publication et suivi), chacun enregistré indépendamment ; les anciennes adresses restent valables.
+
 ## 1.4.0 — 11 décembre 2026
 
 - **IA** : une seule IA ou plusieurs dans l’ordre (relais automatique), classement par flèches, état de chaque IA (prête, en pause pour quota, clé à saisir).

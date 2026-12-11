@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,11 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 1.5.0 =
+* Configuration plus simple : le menu « Configurer » ne compte plus que Réseaux, Réglages et Licence.
+* Réglages regroupe, en onglets : Intelligence artificielle, Marque et ton, Publication et suivi, Langues, Boutique, Agence et rapports, Claude et ChatGPT ; l’état de la configuration (IA, comptes, marque, formule) s’affiche en haut, avec un lien vers ce qui reste à faire.
+* Chaque onglet a son propre bouton Enregistrer, sans toucher aux réglages des autres onglets.
 
 = 1.4.0 =
 * IA : choisir une seule IA ou plusieurs dans l’ordre (relais automatique en cas de quota), classement par flèches, état de chaque IA (prête, en pause, clé à saisir).
