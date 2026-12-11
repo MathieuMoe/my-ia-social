@@ -178,3 +178,23 @@
 .myias-levels{border:0;margin:10px 0;padding:0}
 .myias-logo-prev img{max-height:60px;width:auto;vertical-align:middle;margin-right:8px}
 .myias-table input.code{width:180px}
+
+/* 1.2 : garde-fou, agents, messagerie, boutique */
+.myias-guard>li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.myias-guard>li>div{flex:1;min-width:0}
+.myias-guard>li.is-bad{box-shadow:inset 3px 0 0 #dc2626;padding-left:10px}
+.myias-guard>li.is-warn{box-shadow:inset 3px 0 0 #f59e0b;padding-left:10px}
+.myias-issues{margin:6px 0 0;padding:0;list-style:none}.myias-issues li{margin:3px 0;font-size:13px}
+.myias-issues .is-block{color:#b91c1c}.myias-issues .is-warn{color:#92400e}
+.myias-actions{margin:8px 0 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.myias-inline{display:inline}
+.myias-ai-review{background:#f5f3ff;border-radius:8px;padding:8px 12px;margin-top:8px}.myias-fixed{white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}
+.myias-agent h3 .dashicons{color:var(--p)}.myias-agent.is-on{border-color:var(--p);box-shadow:0 0 0 1px var(--p)}
+.myias-log{border-bottom:1px solid var(--line);padding:6px 0}.myias-log summary{cursor:pointer}.myias-log pre{white-space:pre-wrap;font:13px/1.5 inherit;background:#f8fafc;padding:10px;border-radius:8px}.myias-log.is-bad summary{color:#b91c1c}
+.myias-tabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.myias-tabs>a{padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);text-decoration:none;color:inherit}.myias-tabs>a.is-on{background:var(--p);border-color:var(--p);color:#fff}
+.myias-msg header{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.myias-msg.is-urgent{border-color:#dc2626}
+.myias-msg-text{white-space:pre-wrap;font-size:14px;margin:10px 0}.myias-msg-on{font-size:12px}.myias-msg-reply{background:#f0fdf4;border-radius:8px;padding:8px 12px}
+.myias-tag.is-bad{background:#fee2e2;color:#991b1b}.myias-tag.is-muted{background:#f1f5f9;color:#64748b}
+.myias-danger{color:#b91c1c!important}.myias-insight{background:#f5f3ff;border-radius:10px;padding:10px 14px;font-size:14px}
+.myias-kpi b.is-bad{color:#b91c1c}
+.myias-table td input.large-text{display:block;width:100%;margin-bottom:2px}

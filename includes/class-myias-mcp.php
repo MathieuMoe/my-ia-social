@@ -178,6 +178,9 @@ class MYIAS_MCP {
 			'get_performance' => array( 'level' => 'read', 'desc' => 'Résultats sur une période : audience, clics, ventes, coût, retour sur investissement, par réseau, et meilleures publications.', 'props' => array( 'days' => $i + array( 'description' => '1 à 365, 30 par défaut' ) ) ),
 			'search_site'     => array( 'level' => 'read', 'desc' => 'Cherche un article, une page ou un produit du site à mettre en avant.', 'props' => array( 'query' => $s ), 'required' => array( 'query' ) ),
 			'read_content'    => array( 'level' => 'read', 'desc' => 'Lit un article, une page ou un produit (texte, prix, stock, lien) avant de rédiger.', 'props' => array( 'id' => $i ), 'required' => array( 'id' ) ),
+			'check_post'      => array( 'level' => 'read', 'desc' => 'Garde-fou : problèmes d’une publication (prix et stock réels, promotion, lien, longueur, loi Évin…). « block » empêchera la publication.', 'props' => array( 'id' => $i ), 'required' => array( 'id' ) ),
+			'list_messages'   => array( 'level' => 'read', 'desc' => 'Commentaires et mentions reçus, avec catégorie et réponse proposée (lecture seule : la réponse se valide dans WordPress).', 'props' => array( 'status' => $s + array( 'enum' => array( 'new', 'answered', 'done' ) ), 'limit' => $i ) ),
+			'customer_value'  => array( 'level' => 'read', 'desc' => 'Valeur des clients par réseau d’origine sur 12 mois : clients, commandes, chiffre d’affaires, valeur par client, taux de retour.', 'props' => array() ),
 			'upcoming_events' => array( 'level' => 'read', 'desc' => 'Temps forts commerciaux à venir.', 'props' => array( 'days' => $i ) ),
 			'create_draft'    => array( 'level' => 'draft', 'desc' => 'Crée un brouillon par compte (rien n’est publié). texts : un texte par réseau, ex. {"facebook":"…","linkedin":"…"}. accounts : ids précis (sinon tous les comptes de ces réseaux). source_id : contenu du site, pour son image et son lien.', 'props' => array( 'texts' => array( 'type' => 'object', 'additionalProperties' => $s ), 'accounts' => array( 'type' => 'array', 'items' => $i ), 'link' => $s, 'title' => $s, 'source_id' => $i ), 'required' => array( 'texts' ) ),
 			'update_draft'    => array( 'level' => 'draft', 'desc' => 'Modifie le texte d’un brouillon.', 'props' => array( 'id' => $i, 'text' => $s ), 'required' => array( 'id', 'text' ) ),
@@ -247,6 +250,36 @@ class MYIAS_MCP {
 		return array( 'id' => $p->ID, 'title' => $s['title'], 'text' => $s['text'], 'facts' => $s['facts'], 'link' => $s['link'], 'has_image' => (bool) $s['image'] );
 	}
 
+	private static function tool_check_post( array $a ) {
+		$p = MYIAS_Posts::get( (int) ( is_scalar( $a['id'] ?? null ) ? $a['id'] : 0 ) );
+		return $p ? array( 'id' => (int) $p['id'], 'issues' => MYIAS_Guard::check( $p ) ) : new WP_Error( 'myias', 'Publication introuvable.' );
+	}
+
+	private static function tool_list_messages( array $a ) {
+		if ( ! MYIAS_Plan::can( 'inbox' ) ) {
+			return new WP_Error( 'myias', 'Messagerie : MyIASocial Pro.' );
+		}
+		global $wpdb;
+		$st  = in_array( $a['status'] ?? '', array( 'new', 'answered', 'done' ), true ) ? $a['status'] : 'new';
+		$out = array();
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, network, author, text, at, category, suggestion, reply FROM ' . MYIAS_DB::t( 'messages' ) . ' WHERE status = %s ORDER BY at DESC LIMIT %d', $st, max( 1, min( 50, (int) ( $a['limit'] ?? 20 ) ) ) ), ARRAY_A ) as $m ) { // phpcs:ignore WordPress.DB
+			$out[] = $m;
+		}
+		return array( 'messages' => $out, 'answer_in' => MYIAS_Admin::url( 'inbox' ) );
+	}
+
+	private static function tool_customer_value( array $a ) {
+		if ( ! MYIAS_Plan::can( 'shop' ) ) {
+			return new WP_Error( 'myias', 'Valeur client : MyIASocial Pro.' );
+		}
+		$v    = MYIAS_Shop::value();
+		$rows = array();
+		foreach ( $v['rows'] as $k => $r ) {
+			$rows[] = array( 'network' => MYIAS_Shop::net_label( $k ) ) + $r + array( 'per_customer' => $r['customers'] ? round( $r['revenue'] / $r['customers'], 2 ) : 0 );
+		}
+		return array( 'period' => '12 mois', 'total' => $v['total'], 'networks' => $rows );
+	}
+
 	private static function tool_upcoming_events( array $a ) {
 		return array( 'events' => MYIAS_Advisor::events( max( 7, min( 120, (int) ( $a['days'] ?? 45 ) ) ) ) );
 	}
@@ -290,7 +323,14 @@ class MYIAS_MCP {
 				'ai'          => 1,
 			)
 		);
-		return array( 'created' => array_map( 'intval', $new ), 'status' => 'draft', 'review_url' => MYIAS_Admin::url( 'posts', array( 'status' => 'draft' ) ) );
+		$issues = array();
+		foreach ( $new as $nid ) {
+			$np = MYIAS_Posts::get( $nid );
+			if ( $np && ( $g = MYIAS_Guard::check( $np ) ) ) {
+				$issues[ $nid ] = $g;
+			}
+		}
+		return array( 'created' => array_map( 'intval', $new ), 'status' => 'draft', 'guard' => $issues, 'review_url' => MYIAS_Admin::url( 'posts', array( 'status' => 'draft' ) ) );
 	}
 
 	/** Publication modifiable par l'assistant, ou erreur. */
@@ -337,7 +377,11 @@ class MYIAS_MCP {
 			$when = $d;
 		}
 		$r = MYIAS_Posts::update( $p['id'], array( 'when' => $when ) );
-		return is_wp_error( $r ) ? $r : self::post_out( MYIAS_Posts::get( $p['id'] ) );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		$np = MYIAS_Posts::get( $p['id'] );
+		return self::post_out( $np ) + array( 'guard' => MYIAS_Guard::check( $np ) );
 	}
 
 	private static function tool_unschedule_post( array $a ) {

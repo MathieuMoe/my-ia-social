@@ -1,5 +1,14 @@
 # Journal des versions — MyIASocial
 
+## 1.2.0 — 11 décembre 2026
+
+- **Garde-fou** : chaque publication est vérifiée avant de partir — prix, promotion et stock réels (WooCommerce), page liée publiée, longueur, texte à compléter, mots interdits, loi Évin (mention sanitaire ajoutée automatiquement), partenariats, allégations. Mode bloquer / avertir / désactivé. Relecture par l’IA (Pro).
+- **Agents programmés** (Pro) : bilan du lundi, veille et idées (tendances Google), stock (ruptures, retours, surstock), contrôle de la veille. Brouillons uniquement.
+- **Messagerie** (Pro) : commentaires et mentions Facebook, Instagram, Bluesky, Mastodon ; tri et réponse proposée par l’IA à partir des réponses validées ; alertes, réponse automatique et masquage du spam au choix.
+- **Catalogue boutique** (Pro) : flux WooCommerce pour Meta, Google Merchant Center et Pinterest ; ventes « boutique » attribuées.
+- **Valeur client** (Pro) : valeur sur 12 mois des clients selon leur réseau d’origine.
+- Relais : nouvelles autorisations Meta pour les commentaires (`pages_read_user_content`, `pages_manage_engagement`, `instagram_manage_comments`).
+
 ## 1.1.0 — 10 décembre 2026
 
 Outils pour agences (Pro).

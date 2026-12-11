@@ -67,6 +67,26 @@ abstract class MYIAS_Network {
 		return array();
 	}
 
+	/**
+	 * Commentaires et mentions reçus (messagerie).
+	 *
+	 * @param array $posts publications récentes de ce compte (remote_id, id)
+	 * @return array|WP_Error liste de array(remote_id, parent, post_id, kind, author, author_id, text, at, data)
+	 */
+	public function inbox( array $account, array $posts ) {
+		return new WP_Error( 'myias_inbox', $this->label . ' : messagerie non prise en charge.' );
+	}
+
+	/** Répond à un message reçu. @return true|WP_Error */
+	public function reply( array $account, array $msg, $text ) {
+		return new WP_Error( 'myias_inbox', $this->label . ' : réponse non prise en charge.' );
+	}
+
+	/** Masque un commentaire (Facebook, Instagram). @return true|WP_Error */
+	public function hide( array $account, array $msg ) {
+		return new WP_Error( 'myias_inbox', $this->label . ' : impossible de masquer un commentaire.' );
+	}
+
 	/** Nombre d'abonnés du compte (-1 si inconnu). */
 	public function followers( array $account ) {
 		return -1;

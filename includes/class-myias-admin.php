@@ -47,11 +47,16 @@ class MYIAS_Admin {
 		return add_query_arg( array_merge( array( 'page' => self::slug( $page ) ), $args ), admin_url( 'admin.php' ) );
 	}
 
+	/** Pages réservées aux administrateurs. */
+	public static function admin_only() {
+		return (array) apply_filters( 'myias_admin_pages', array( 'networks', 'settings', 'license', 'brand', 'agency', 'aiaccess' ) );
+	}
+
 	public static function menu() {
 		$cap = apply_filters( 'myias_capability', 'edit_others_posts' );
 		add_menu_page( 'MyIASocial', 'MyIASocial', $cap, 'myiasocial', array( __CLASS__, 'render' ), 'dashicons-share-alt', 26 );
 		foreach ( self::pages() as $slug => $p ) {
-			$need = in_array( $slug, array( 'networks', 'settings', 'license', 'brand', 'agency', 'aiaccess' ), true ) ? 'manage_options' : $cap;
+			$need = in_array( $slug, self::admin_only(), true ) ? 'manage_options' : $cap;
 			add_submenu_page( 'myiasocial', $p[0] . ' — MyIASocial', $p[0], $need, self::slug( $slug ), array( __CLASS__, 'render' ) );
 		}
 	}
@@ -118,6 +123,7 @@ class MYIAS_Admin {
 		if ( ! MYIAS_AI::chain( true ) && ! in_array( $page, array( 'settings', 'license', 'networks' ), true ) ) {
 			echo '<div class="myias-notice is-warn">Aucune IA connectée : ajoutez une clé gratuite (Google Gemini ou Groq) dans <a href="' . esc_url( self::url( 'settings' ) ) . '#ai">Réglages → IA</a> pour que MyIASocial rédige et conseille.</div>';
 		}
+		do_action( 'myias_notices', $page );
 		if ( has_action( 'myias_page_' . $page ) ) {
 			do_action( 'myias_page_' . $page );
 		} else {
@@ -136,7 +142,7 @@ class MYIAS_Admin {
 	private static function side( $current ) {
 		$groups = array();
 		foreach ( self::pages() as $slug => $p ) {
-			if ( in_array( $slug, array( 'networks', 'settings', 'license', 'brand', 'agency', 'aiaccess' ), true ) && ! current_user_can( 'manage_options' ) ) {
+			if ( in_array( $slug, self::admin_only(), true ) && ! current_user_can( 'manage_options' ) ) {
 				continue;
 			}
 			$groups[ $p[2] ][ $slug ] = $p;
@@ -925,6 +931,8 @@ class MYIAS_Admin {
 			array( 'Brouillons automatiques, recyclage, rapport hebdomadaire', '—', '✓' ),
 			array( 'Validation par le client, rapport PDF mensuel, liens par collaborateur', '—', '✓' ),
 			array( 'Pilotage depuis Claude et ChatGPT', '—', '✓' ),
+			array( 'Garde-fou avant publication (prix, stock, liens, loi Évin)', '✓', '✓' ),
+			array( 'Relecture par l’IA, agents programmés, messagerie, catalogue boutique, valeur client', '—', '✓' ),
 		);
 		foreach ( $rows as $r ) {
 			echo '<tr><td>' . esc_html( $r[0] ) . '</td><td>' . esc_html( (string) $r[1] ) . '</td><td><b>' . esc_html( (string) $r[2] ) . '</b></td></tr>';

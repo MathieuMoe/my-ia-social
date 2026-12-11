@@ -20,7 +20,7 @@ class MYIAS_Plan {
 		if ( self::pro() ) {
 			return true;
 		}
-		return ! in_array( $feature, array( 'advisor', 'metrics', 'revenue', 'roi', 'recycle', 'auto', 'report', 'campaigns' ), true );
+		return ! in_array( $feature, array( 'advisor', 'metrics', 'revenue', 'roi', 'recycle', 'auto', 'report', 'campaigns', 'agents', 'inbox', 'shop', 'guard_ai' ), true );
 	}
 
 	public static function can_add_account() {
@@ -420,7 +420,12 @@ class MYIAS_Posts {
 		if ( ! $locked ) {
 			return new WP_Error( 'myias_busy', 'Publication déjà en cours ou terminée.' );
 		}
-		$p   = self::get( $id );
+		$p    = self::get( $id );
+		// Garde-fou et autres contrôles : une erreur arrête la publication.
+		$stop = apply_filters( 'myias_pre_publish', null, $p );
+		if ( is_wp_error( $stop ) ) {
+			return self::fail( $p, $stop, false );
+		}
 		$net = MYIAS_Networks::get( $p['network'] );
 		$acc = MYIAS_Accounts::ready( $p['account_id'] );
 		if ( ! $net || is_wp_error( $acc ) ) {

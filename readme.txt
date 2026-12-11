@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,13 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 1.2.0 =
+* Garde-fou : chaque publication est vérifiée avant de partir (prix, promotion et stock réels WooCommerce, page liée publiée, longueur, mots interdits, loi Évin avec mention sanitaire ajoutée, partenariats, allégations) ; relecture par l’IA.
+* Agents programmés : bilan du lundi, veille et idées (tendances Google), stock (ruptures, retours, surstock), contrôle de la veille. Ils préparent des brouillons, jamais de publication.
+* Messagerie : commentaires et mentions Facebook, Instagram, Bluesky et Mastodon au même endroit, triés par l’IA avec une réponse fondée sur vos réponses validées ; alertes, réponse automatique et masquage du spam au choix.
+* Catalogue boutique : flux WooCommerce pour Facebook et Instagram, Google Merchant Center et Pinterest ; ventes venues de ces boutiques comptées.
+* Valeur client : ce que rapporte sur 12 mois un client selon le réseau qui l’a amené.
 
 = 1.1.0 =
 * Validation par le client : un lien à envoyer, sans compte WordPress ; le client valide ou demande une modification, rien n’est publié sans son accord.

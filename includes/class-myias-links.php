@@ -158,7 +158,12 @@ class MYIAS_Links {
 		$map = array( 'fb' => 'facebook', 'ig' => 'instagram', 'twitter' => 'x', 'lnkd' => 'linkedin', 'gbp' => 'google', 'yt' => 'youtube' );
 		$s   = isset( $map[ $s ] ) ? $map[ $s ] : $s;
 		if ( MYIAS_Networks::get( $s ) ) {
-			self::set_source( array( 'l' => 0, 'p' => isset( $_GET['utm_content'] ) ? (int) $_GET['utm_content'] : 0, 'n' => $s, 'c' => 0, 't' => time() ) ); // phpcs:ignore WordPress.Security.NonceVerification
+			$src = array( 'l' => 0, 'p' => isset( $_GET['utm_content'] ) ? (int) $_GET['utm_content'] : 0, 'n' => $s, 'c' => 0, 't' => time() ); // phpcs:ignore WordPress.Security.NonceVerification
+			// Visite venue de la boutique du réseau (flux catalogue).
+			if ( isset( $_GET['utm_medium'] ) && 'catalogue' === $_GET['utm_medium'] ) { // phpcs:ignore WordPress.Security.NonceVerification
+				$src['s'] = 1;
+			}
+			self::set_source( $src );
 		}
 	}
 
@@ -201,7 +206,7 @@ class MYIAS_Links {
 				'post_id'     => (int) $src['p'],
 				'network'     => (string) $src['n'],
 				'campaign_id' => (int) $src['c'],
-				'source'      => $source,
+				'source'      => empty( $src['s'] ) ? $source : 'catalogue',
 				'at'          => MYIAS_DB::now(),
 			)
 		);

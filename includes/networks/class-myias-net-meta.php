@@ -73,6 +73,42 @@ class MYIAS_Net_Facebook extends MYIAS_Network {
 		return $out;
 	}
 
+	/** Erreur d'autorisation : on explique quoi faire. */
+	public static function perm( $r ) {
+		if ( is_wp_error( $r ) && preg_match( '/permission|\(#10\)|\(#200\)|\(#3\)/i', $r->get_error_message() ) ) {
+			return new WP_Error( 'myias_perm', $r->get_error_message() . ' — Reconnectez le compte dans Réseaux pour accorder l’accès aux commentaires.' );
+		}
+		return $r;
+	}
+
+	public function inbox( array $account, array $posts ) {
+		$tok = $account['tokens']['access_token'];
+		$out = array();
+		foreach ( $posts as $p ) {
+			$r = $this->http( 'GET', self::GRAPH . rawurlencode( $p['remote_id'] ) . '/comments?fields=id,message,from{id,name},created_time&filter=stream&order=reverse_chronological&limit=50&access_token=' . rawurlencode( $tok ) );
+			if ( is_wp_error( $r ) ) {
+				return self::perm( $r );
+			}
+			foreach ( (array) ( $r['json']['data'] ?? array() ) as $c ) {
+				if ( empty( $c['id'] ) || ( isset( $c['from']['id'] ) && (string) $c['from']['id'] === (string) $account['remote_id'] ) ) {
+					continue;
+				}
+				$out[] = array( 'remote_id' => (string) $c['id'], 'parent' => (string) $p['remote_id'], 'post_id' => (int) $p['id'], 'kind' => 'comment', 'author' => (string) ( $c['from']['name'] ?? '' ), 'author_id' => (string) ( $c['from']['id'] ?? '' ), 'text' => (string) ( $c['message'] ?? '' ), 'at' => gmdate( 'Y-m-d H:i:s', strtotime( (string) ( $c['created_time'] ?? 'now' ) ) ), 'data' => array() );
+			}
+		}
+		return $out;
+	}
+
+	public function reply( array $account, array $msg, $text ) {
+		$r = $this->http( 'POST', self::GRAPH . rawurlencode( $msg['remote_id'] ) . '/comments', array( 'message' => $text, 'access_token' => $account['tokens']['access_token'] ) );
+		return is_wp_error( $r ) ? self::perm( $r ) : true;
+	}
+
+	public function hide( array $account, array $msg ) {
+		$r = $this->http( 'POST', self::GRAPH . rawurlencode( $msg['remote_id'] ), array( 'is_hidden' => true, 'access_token' => $account['tokens']['access_token'] ) );
+		return is_wp_error( $r ) ? self::perm( $r ) : true;
+	}
+
 	public function followers( array $account ) {
 		$r = $this->http( 'GET', self::GRAPH . rawurlencode( $account['remote_id'] ) . '?fields=followers_count,fan_count&access_token=' . rawurlencode( $account['tokens']['access_token'] ) );
 		if ( is_wp_error( $r ) ) {
@@ -152,6 +188,36 @@ class MYIAS_Net_Instagram extends MYIAS_Network {
 			$out[ $k ] = isset( $m['values'][0]['value'] ) ? (int) $m['values'][0]['value'] : ( isset( $m['total_value']['value'] ) ? (int) $m['total_value']['value'] : 0 );
 		}
 		return $out;
+	}
+
+	public function inbox( array $account, array $posts ) {
+		$tok  = $account['tokens']['access_token'];
+		$self = strtolower( ltrim( (string) $account['name'], '@' ) );
+		$out  = array();
+		foreach ( $posts as $p ) {
+			$r = $this->http( 'GET', MYIAS_Net_Facebook::GRAPH . rawurlencode( $p['remote_id'] ) . '/comments?fields=id,text,username,timestamp,from{id,username}&limit=50&access_token=' . rawurlencode( $tok ) );
+			if ( is_wp_error( $r ) ) {
+				return MYIAS_Net_Facebook::perm( $r );
+			}
+			foreach ( (array) ( $r['json']['data'] ?? array() ) as $c ) {
+				$user = (string) ( $c['username'] ?? ( $c['from']['username'] ?? '' ) );
+				if ( empty( $c['id'] ) || ( $user && strtolower( $user ) === $self ) ) {
+					continue;
+				}
+				$out[] = array( 'remote_id' => (string) $c['id'], 'parent' => (string) $p['remote_id'], 'post_id' => (int) $p['id'], 'kind' => 'comment', 'author' => $user ? '@' . $user : '', 'author_id' => (string) ( $c['from']['id'] ?? '' ), 'text' => (string) ( $c['text'] ?? '' ), 'at' => gmdate( 'Y-m-d H:i:s', strtotime( (string) ( $c['timestamp'] ?? 'now' ) ) ), 'data' => array() );
+			}
+		}
+		return $out;
+	}
+
+	public function reply( array $account, array $msg, $text ) {
+		$r = $this->http( 'POST', MYIAS_Net_Facebook::GRAPH . rawurlencode( $msg['remote_id'] ) . '/replies', array( 'message' => $text, 'access_token' => $account['tokens']['access_token'] ) );
+		return is_wp_error( $r ) ? MYIAS_Net_Facebook::perm( $r ) : true;
+	}
+
+	public function hide( array $account, array $msg ) {
+		$r = $this->http( 'POST', MYIAS_Net_Facebook::GRAPH . rawurlencode( $msg['remote_id'] ), array( 'hide' => true, 'access_token' => $account['tokens']['access_token'] ) );
+		return is_wp_error( $r ) ? MYIAS_Net_Facebook::perm( $r ) : true;
 	}
 
 	public function followers( array $account ) {

@@ -114,6 +114,63 @@ class MYIAS_Net_Bluesky extends MYIAS_Network {
 		return array( 'likes' => (int) ( $p['likeCount'] ?? 0 ), 'comments' => (int) ( $p['replyCount'] ?? 0 ), 'shares' => (int) ( $p['repostCount'] ?? 0 ) + (int) ( $p['quoteCount'] ?? 0 ) );
 	}
 
+	public function inbox( array $account, array $posts ) {
+		$t = $account['tokens'];
+		$s = $this->session( $t );
+		if ( is_wp_error( $s ) ) {
+			return $s;
+		}
+		$r = $this->http( 'GET', $this->pds( $t ) . '/xrpc/app.bsky.notification.listNotifications?limit=50', null, array( 'Authorization' => 'Bearer ' . $s['accessJwt'] ) );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		$ours = array();
+		foreach ( $posts as $p ) {
+			$ours[ $p['remote_id'] ] = (int) $p['id'];
+		}
+		$out = array();
+		foreach ( (array) ( $r['json']['notifications'] ?? array() ) as $n ) {
+			if ( ! in_array( $n['reason'] ?? '', array( 'reply', 'mention', 'quote' ), true ) || empty( $n['uri'] ) || empty( $n['record']['text'] ) ) {
+				continue;
+			}
+			$rep   = (array) ( $n['record']['reply'] ?? array() );
+			$root  = isset( $rep['root']['uri'] ) ? $rep['root'] : array( 'uri' => $n['uri'], 'cid' => (string) ( $n['cid'] ?? '' ) );
+			$out[] = array(
+				'remote_id' => (string) $n['uri'],
+				'parent'    => (string) ( $rep['parent']['uri'] ?? '' ),
+				'post_id'   => $ours[ $root['uri'] ] ?? 0,
+				'kind'      => 'reply' === $n['reason'] ? 'comment' : 'mention',
+				'author'    => (string) ( ! empty( $n['author']['displayName'] ) ? $n['author']['displayName'] : '@' . ( $n['author']['handle'] ?? '' ) ),
+				'author_id' => (string) ( $n['author']['did'] ?? '' ),
+				'text'      => (string) $n['record']['text'],
+				'at'        => gmdate( 'Y-m-d H:i:s', strtotime( (string) ( $n['indexedAt'] ?? 'now' ) ) ),
+				'data'      => array( 'cid' => (string) ( $n['cid'] ?? '' ), 'root' => $root ),
+			);
+		}
+		return $out;
+	}
+
+	public function reply( array $account, array $msg, $text ) {
+		$t = $account['tokens'];
+		$s = $this->session( $t );
+		if ( is_wp_error( $s ) ) {
+			return $s;
+		}
+		$text   = $this->fit( $text );
+		$record = array(
+			'$type'     => 'app.bsky.feed.post',
+			'text'      => $text,
+			'createdAt' => gmdate( 'Y-m-d\TH:i:s.000\Z' ),
+			'reply'     => array( 'root' => $msg['data']['root'] ?? array( 'uri' => $msg['remote_id'], 'cid' => $msg['data']['cid'] ?? '' ), 'parent' => array( 'uri' => $msg['remote_id'], 'cid' => $msg['data']['cid'] ?? '' ) ),
+		);
+		$facets = $this->facets( $text );
+		if ( $facets ) {
+			$record['facets'] = $facets;
+		}
+		$r = $this->http( 'POST', $this->pds( $t ) . '/xrpc/com.atproto.repo.createRecord', array( 'repo' => $s['did'], 'collection' => 'app.bsky.feed.post', 'record' => $record ), array( 'Authorization' => 'Bearer ' . $s['accessJwt'] ) );
+		return is_wp_error( $r ) ? $r : true;
+	}
+
 	public function followers( array $account ) {
 		$r = $this->http( 'GET', 'https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=' . rawurlencode( $account['remote_id'] ) );
 		return is_wp_error( $r ) || ! isset( $r['json']['followersCount'] ) ? -1 : (int) $r['json']['followersCount'];
@@ -195,6 +252,47 @@ class MYIAS_Net_Mastodon extends MYIAS_Network {
 		}
 		$j = $r['json'];
 		return array( 'likes' => (int) ( $j['favourites_count'] ?? 0 ), 'comments' => (int) ( $j['replies_count'] ?? 0 ), 'shares' => (int) ( $j['reblogs_count'] ?? 0 ) );
+	}
+
+	public function inbox( array $account, array $posts ) {
+		$t = $account['tokens'];
+		$r = $this->http( 'GET', $this->base( $t ) . '/api/v1/notifications?types[]=mention&limit=40', null, array( 'Authorization' => 'Bearer ' . $t['token'] ) );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		$ours = array();
+		foreach ( $posts as $p ) {
+			$ours[ $p['remote_id'] ] = (int) $p['id'];
+		}
+		$out = array();
+		foreach ( (array) $r['json'] as $n ) {
+			$st = (array) ( $n['status'] ?? array() );
+			if ( empty( $st['id'] ) ) {
+				continue;
+			}
+			$text  = trim( preg_replace( '/^(@\S+\s+)+/u', '', html_entity_decode( wp_strip_all_tags( str_replace( array( '<br>', '<br />', '</p>' ), "\n", (string) ( $st['content'] ?? '' ) ) ), ENT_QUOTES ) ) );
+			$irt   = (string) ( $st['in_reply_to_id'] ?? '' );
+			$out[] = array(
+				'remote_id' => (string) $st['id'],
+				'parent'    => $irt,
+				'post_id'   => $ours[ $irt ] ?? 0,
+				'kind'      => isset( $ours[ $irt ] ) ? 'comment' : 'mention',
+				'author'    => (string) ( ! empty( $st['account']['display_name'] ) ? $st['account']['display_name'] : '@' . ( $st['account']['acct'] ?? '' ) ),
+				'author_id' => (string) ( $st['account']['id'] ?? '' ),
+				'text'      => $text,
+				'at'        => gmdate( 'Y-m-d H:i:s', strtotime( (string) ( $st['created_at'] ?? 'now' ) ) ),
+				'data'      => array( 'acct' => (string) ( $st['account']['acct'] ?? '' ), 'visibility' => (string) ( $st['visibility'] ?? 'public' ) ),
+			);
+		}
+		return $out;
+	}
+
+	public function reply( array $account, array $msg, $text ) {
+		$t    = $account['tokens'];
+		$acct = (string) ( $msg['data']['acct'] ?? '' );
+		$vis  = in_array( $msg['data']['visibility'] ?? '', array( 'public', 'unlisted', 'private', 'direct' ), true ) ? $msg['data']['visibility'] : 'public';
+		$r    = $this->http( 'POST', $this->base( $t ) . '/api/v1/statuses', array( 'status' => $this->fit( ( $acct ? '@' . $acct . ' ' : '' ) . $text ), 'in_reply_to_id' => $msg['remote_id'], 'visibility' => $vis ), array( 'Authorization' => 'Bearer ' . $t['token'] ) );
+		return is_wp_error( $r ) ? $r : true;
 	}
 
 	public function followers( array $account ) {
