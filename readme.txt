@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,11 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 1.4.0 =
+* IA : choisir une seule IA ou plusieurs dans l’ordre (relais automatique en cas de quota), classement par flèches, état de chaque IA (prête, en pause, clé à saisir).
+* Liens suivis : l’IA propose les liens utiles d’après le site (bio de chaque réseau, QR code, signature e-mail, newsletter, fiche Google…), créés en un clic.
+* Campagnes : l’IA propose des campagnes d’après le site, les produits, les temps forts et les résultats (dates, budget prudent, plan de publications), avec création des brouillons en option.
 
 = 1.3.0 =
 * Publicité : boost conseillé (publications qui marchent déjà, budget prudent), saisie de la dépense et effet mesuré sur les clics et les ventes.

@@ -781,13 +781,22 @@ class MYIAS_Admin {
 		wp_nonce_field( 'myias_save' );
 		echo '<input type="hidden" name="action" value="myias_save"><input type="hidden" name="section" value="settings">';
 
-		// IA.
-		echo '<section class="myias-card" id="ai"><h3>Intelligence artificielle</h3><p class="myias-muted">Cochez les IA à utiliser, dans l’ordre : si la première atteint son quota gratuit, la suivante prend le relais. Google Gemini et Groq ont une offre gratuite suffisante pour commencer.</p><div class="myias-ai-list">';
-		$chain = (array) $s['provider_chain'];
-		foreach ( MYIAS_AI::providers() as $id => $pr ) {
+		// IA : une seule IA, ou plusieurs dans l'ordre (relais automatique en cas de quota ou de panne).
+		$chain = array_values( (array) $s['provider_chain'] );
+		$mode  = 'single' === $s['ai_mode'] ? 'single' : 'chain';
+		$all   = MYIAS_AI::providers();
+		$ids   = array_merge( array_values( array_intersect( $chain, array_keys( $all ) ) ), array_values( array_diff( array_keys( $all ), $chain ) ) );
+		echo '<section class="myias-card" id="ai"><h3>Intelligence artificielle</h3>';
+		echo '<div class="myias-ai-mode"><label class="myias-choice' . ( 'chain' === $mode ? ' is-on' : '' ) . '"><input type="radio" name="ai_mode" value="chain"' . checked( $mode, 'chain', false ) . '><b>Plusieurs IA, dans l’ordre</b><small>Si la première atteint son quota ou ne répond pas, la suivante prend le relais. Recommandé avec les offres gratuites.</small></label><label class="myias-choice' . ( 'single' === $mode ? ' is-on' : '' ) . '"><input type="radio" name="ai_mode" value="single"' . checked( $mode, 'single', false ) . '><b>Une seule IA</b><small>Toujours la même : réponses plus régulières, mais rien ne prend le relais en cas de quota atteint.</small></label></div>';
+		echo '<p class="myias-muted myias-ai-help">' . ( 'single' === $mode ? 'Choisissez l’IA à utiliser.' : 'Cochez les IA à utiliser et rangez-les avec les flèches : la première est utilisée en priorité.' ) . ' Google Gemini et Groq ont une offre gratuite suffisante pour commencer.</p><ol class="myias-ai-list" data-mode="' . esc_attr( $mode ) . '">';
+		foreach ( $ids as $id ) {
+			$pr  = $all[ $id ];
 			$pos = array_search( $id, $chain, true );
+			$on  = false !== $pos && ( 'chain' === $mode || 0 === $pos );
 			$key = MYIAS_AI::key( $id );
-			echo '<div class="myias-ai"><label class="myias-check"><input type="checkbox" name="ai_use[]" value="' . esc_attr( $id ) . '"' . checked( false !== $pos, true, false ) . '> <b>' . esc_html( $pr['label'] ) . '</b>' . ( ! empty( $pr['free'] ) ? ' <span class="myias-tag is-fort">gratuit</span>' : '' ) . '</label><input type="number" min="1" max="9" name="ai_order[' . esc_attr( $id ) . ']" value="' . esc_attr( false === $pos ? '' : (string) ( $pos + 1 ) ) . '" class="small-text" title="Ordre">';
+			$cool = MYIAS_AI::cooling( $id );
+			$state = MYIAS_AI::ready( $id ) ? ( $cool ? '<span class="myias-tag is-moyen">en pause (quota) jusqu’à ' . esc_html( wp_date( 'H:i', (int) $cool ) ) . '</span>' : '<span class="myias-tag is-fort">prête</span>' ) : '<span class="myias-tag">clé à saisir</span>';
+			echo '<li class="myias-ai' . ( $on ? ' is-on' : '' ) . '" data-id="' . esc_attr( $id ) . '"><div class="myias-ai-head"><span class="myias-ai-rank"></span><label class="myias-check"><input type="checkbox" class="myias-ai-use" name="ai_use[]" value="' . esc_attr( $id ) . '"' . checked( $on, true, false ) . '> <b>' . esc_html( $pr['label'] ) . '</b>' . ( ! empty( $pr['free'] ) ? ' <span class="myias-tag is-fort">gratuit</span>' : '' ) . '</label> ' . $state . '<span class="myias-ai-move"><button type="button" class="button-link" data-move="-1" aria-label="Monter">▲</button><button type="button" class="button-link" data-move="1" aria-label="Descendre">▼</button></span><input type="hidden" class="myias-ai-order" name="ai_order[' . esc_attr( $id ) . ']" value="' . esc_attr( false === $pos ? '99' : (string) ( $pos + 1 ) ) . '"></div><div class="myias-ai-body">'; // phpcs:ignore WordPress.Security.EscapeOutput
 			if ( 'wpai' !== $pr['type'] ) {
 				if ( 'custom' === $id ) {
 					echo '<input type="url" name="custom_base" value="' . esc_attr( (string) $s['custom_base'] ) . '" placeholder="https://mon-serveur/v1">';
@@ -799,9 +808,9 @@ class MYIAS_Admin {
 				}
 				echo '</datalist>' . ( $pr['key_url'] ? '<a href="' . esc_url( $pr['key_url'] ) . '" target="_blank" rel="noopener">obtenir une clé</a>' : '' );
 			}
-			echo '<small>' . esc_html( $pr['note'] ) . '</small></div>';
+			echo '<small>' . esc_html( $pr['note'] ) . '</small></div></li>';
 		}
-		echo '</div></section>';
+		echo '</ol><script>(function(){var l=document.querySelector(".myias-ai-list");if(!l){return;}var help=document.querySelector(".myias-ai-help");function mode(){var c=document.querySelector("input[name=ai_mode]:checked");return c?c.value:"chain";}function sync(){var m=mode(),n=0;l.dataset.mode=m;[].forEach.call(document.querySelectorAll(".myias-choice"),function(x){x.classList.toggle("is-on",x.querySelector("input").checked);});[].forEach.call(l.children,function(li,i){var cb=li.querySelector(".myias-ai-use");li.classList.toggle("is-on",cb.checked);li.querySelector(".myias-ai-order").value=i+1;li.querySelector(".myias-ai-rank").textContent=cb.checked&&m==="chain"?(++n):"";});if(help){help.firstChild.nodeValue=m==="single"?"Choisissez l’IA à utiliser. Google Gemini et Groq ont une offre gratuite suffisante pour commencer.":"Cochez les IA à utiliser et rangez-les avec les flèches : la première est utilisée en priorité. Google Gemini et Groq ont une offre gratuite suffisante pour commencer.";}}l.addEventListener("click",function(e){var b=e.target.closest("[data-move]");if(!b){return;}var li=b.closest("li"),d=+b.dataset.move;if(d<0&&li.previousElementSibling){l.insertBefore(li,li.previousElementSibling);}else if(d>0&&li.nextElementSibling){l.insertBefore(li.nextElementSibling,li);}sync();});l.addEventListener("change",function(e){if(e.target.classList.contains("myias-ai-use")&&e.target.checked&&mode()==="single"){[].forEach.call(l.querySelectorAll(".myias-ai-use"),function(x){if(x!==e.target){x.checked=false;}});l.insertBefore(e.target.closest("li"),l.firstChild);}sync();});[].forEach.call(document.querySelectorAll("input[name=ai_mode]"),function(r){r.addEventListener("change",function(){if(mode()==="single"){var on=l.querySelectorAll(".myias-ai-use:checked");for(var i=1;i<on.length;i++){on[i].checked=false;}}sync();});});sync();})();</script></section>';
 
 		// Automatisations.
 		echo '<section class="myias-card" id="auto"><h3>Automatisations' . ( MYIAS_Plan::can( 'auto' ) ? '' : ' <span class="myias-tag">Pro</span>' ) . '</h3>';
@@ -878,6 +887,10 @@ class MYIAS_Admin {
 			return ( $order[ $a ] ?? 99 ) - ( $order[ $b ] ?? 99 );
 		} );
 		$v['provider_chain'] = array_values( array_intersect( $use, array_keys( MYIAS_AI::providers() ) ) );
+		$v['ai_mode']        = isset( $_POST['ai_mode'] ) && 'single' === $_POST['ai_mode'] ? 'single' : 'chain';
+		if ( 'single' === $v['ai_mode'] ) {
+			$v['provider_chain'] = array_slice( $v['provider_chain'], 0, 1 );
+		}
 		foreach ( array_keys( MYIAS_AI::providers() ) as $id ) {
 			$key = isset( $_POST[ $id . '_key' ] ) ? trim( sanitize_text_field( wp_unslash( $_POST[ $id . '_key' ] ) ) ) : '';
 			if ( '' !== $key ) {

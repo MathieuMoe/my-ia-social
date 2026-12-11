@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-foreach ( array( 'settings', 'ai', 'db', 'network', 'accounts', 'posts', 'links', 'metrics', 'studio', 'advisor', 'license', 'updater', 'rest', 'admin', 'pdf', 'mcp', 'agency', 'guard', 'agents', 'inbox', 'shop', 'boost', 'trends', 'lang' ) as $myias_f ) {
+foreach ( array( 'settings', 'ai', 'db', 'network', 'accounts', 'posts', 'links', 'metrics', 'studio', 'advisor', 'license', 'updater', 'rest', 'admin', 'pdf', 'mcp', 'agency', 'guard', 'agents', 'inbox', 'shop', 'boost', 'trends', 'lang', 'suggest' ) as $myias_f ) {
 	require_once MYIAS_DIR . 'includes/class-myias-' . $myias_f . '.php';
 }
 foreach ( glob( MYIAS_DIR . 'includes/networks/class-myias-net-*.php' ) as $myias_f ) {
@@ -61,6 +61,7 @@ add_action( 'plugins_loaded', function () {
 	MYIAS_Boost::init();
 	MYIAS_Trends::init();
 	MYIAS_Lang::init();
+	MYIAS_Suggest::init();
 	if ( is_admin() ) {
 		MYIAS_Admin::init();
 	}

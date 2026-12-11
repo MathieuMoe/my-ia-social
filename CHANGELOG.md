@@ -1,5 +1,11 @@
 # Journal des versions — MyIASocial
 
+## 1.4.0 — 11 décembre 2026
+
+- **IA** : une seule IA ou plusieurs dans l’ordre (relais automatique), classement par flèches, état de chaque IA (prête, en pause pour quota, clé à saisir).
+- **Liens suivis** : bouton « Proposer des liens » — l’IA choisit, parmi les pages du site, les liens utiles (bio de chaque réseau, QR code, signature e-mail, newsletter, fiche Google…), création un par un ou tous d’un coup.
+- **Campagnes** (Pro) : bouton « Proposer des campagnes » — l’IA analyse le site, les produits, les temps forts et les résultats ; création de la campagne, avec les brouillons de son plan en option.
+
 ## 1.3.0 — 11 décembre 2026
 
 - **Publicité** (Pro) : boost conseillé (publications qui marchent déjà sans publicité, budget prudent), saisie de la dépense, effet mesuré 7 jours avant / après.
