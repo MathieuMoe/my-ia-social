@@ -309,6 +309,7 @@ class MYIAS_Agency {
 						$say[] = 'Une publication n’a pas pu être programmée.';
 						continue;
 					}
+					MYIAS_AIAct::reviewed( $it['id'], 'client : ' . ( $review['client'] ? $review['client'] : 'validation par lien' ) );
 					$it['state']   = 'ok';
 					$it['comment'] = $comment;
 				}

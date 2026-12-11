@@ -47,10 +47,28 @@ class MYIAS_REST {
 			array( '/report', 'POST', 'report', $a ),
 			array( '/sync', 'POST', 'sync', $w ),
 			array( '/tiktok/creator', 'GET', 'tiktok_creator', $w ),
+			array( '/seo/optimize', 'POST', 'seo_optimize', $w ),
+			array( '/seo/keywords', 'POST', 'seo_keywords', $a ),
 		);
 		foreach ( $r as $x ) {
 			register_rest_route( self::NS, $x[0], array( 'methods' => $x[1], 'callback' => array( __CLASS__, $x[2] ), 'permission_callback' => $x[3] ) );
 		}
+	}
+
+	/** SEO social : réécriture d'une variante pour la recherche. */
+	public static function seo_optimize( WP_REST_Request $q ) {
+		$d = (array) $q->get_json_params();
+		if ( '' === trim( (string) ( $d['text'] ?? '' ) ) ) {
+			return self::out( new WP_Error( 'myias', 'Écrivez d’abord le texte.' ) );
+		}
+		$r = MYIAS_SEO::optimize( (string) $d['text'], sanitize_key( (string) ( $d['network'] ?? '' ) ), ! empty( $d['video'] ), ! empty( $d['images'] ) );
+		return self::out( is_wp_error( $r ) ? $r : array( 'seo' => $r ) );
+	}
+
+	/** SEO social : mots-clés proposés par l'IA d'après le site. */
+	public static function seo_keywords() {
+		$r = MYIAS_SEO::suggest();
+		return self::out( is_wp_error( $r ) ? $r : array( 'keywords' => $r ) );
 	}
 
 	/** Panneau TikTok du Studio : pseudo, confidentialités permises et interactions du compte. */
@@ -121,6 +139,7 @@ class MYIAS_REST {
 		$ids = MYIAS_Posts::create( $d );
 		$err = array();
 		foreach ( $ids as $id ) {
+			MYIAS_AIAct::reviewed( $id ); // Écrite ou relue dans le Studio par une personne.
 			$p = MYIAS_Posts::get( $id );
 			// Publication immédiate qui a échoué (ou reprogrammée pour un nouvel essai).
 			if ( $p && $p['error'] && in_array( $p['status'], array( 'failed', 'scheduled' ), true ) ) {
@@ -132,7 +151,11 @@ class MYIAS_REST {
 	}
 
 	public static function update( WP_REST_Request $q ) {
-		return self::out( MYIAS_Posts::update( (int) $q['id'], (array) $q->get_json_params() ) );
+		$r = MYIAS_Posts::update( (int) $q['id'], (array) $q->get_json_params() );
+		if ( ! is_wp_error( $r ) ) {
+			MYIAS_AIAct::reviewed( (int) $q['id'] );
+		}
+		return self::out( $r );
 	}
 
 	public static function delete( WP_REST_Request $q ) {
@@ -141,6 +164,9 @@ class MYIAS_REST {
 
 	public static function publish( WP_REST_Request $q ) {
 		$p = MYIAS_Posts::get( (int) $q['id'] );
+		if ( $p ) {
+			MYIAS_AIAct::reviewed( $p['id'] );
+		}
 		if ( $p && 'draft' === $p['status'] ) {
 			MYIAS_DB::update( 'posts', array( 'status' => 'scheduled', 'scheduled_at' => MYIAS_DB::now() ), $p['id'] );
 		}

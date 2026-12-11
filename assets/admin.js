@@ -136,6 +136,7 @@
     if (state.sourceId) { /* source déjà choisie (lien du conseiller) */ }
 
     function renderMedia() {
+      var aw = $('.myias-alt-wrap', root); if (aw) { aw.hidden = !state.images.length; }
       $('#myias-media-list').innerHTML = state.images.map(function (m, i) { return '<span class="myias-thumb"><img src="' + esc(m.url) + '" alt=""><button type="button" data-i="' + i + '" aria-label="Retirer">×</button></span>'; }).join('') + (state.video ? '<span class="myias-thumb is-video">▶ vidéo<button type="button" data-v="1" aria-label="Retirer">×</button></span>' : '');
     }
     $('#myias-media-list').addEventListener('click', function (e) {
@@ -147,6 +148,7 @@
     $('#myias-media').addEventListener('click', function () {
       pickMedia(true, 'image', function (sel) {
         sel.forEach(function (m) { state.images.push({ id: m.id, url: m.sizes && m.sizes.thumbnail ? m.sizes.thumbnail.url : m.url }); });
+        var alt = $('#myias-alt'); if (alt && !alt.value && sel[0] && sel[0].alt) { alt.value = sel[0].alt; }
         renderMedia(); refreshWarnings();
       });
     });
@@ -167,6 +169,7 @@
         '</div></div><button type="button" class="button-link myias-vremove" aria-label="Retirer">×</button></header><textarea rows="7">' + esc(v.text || '') + '</textarea>' +
         ((net === 'pinterest' || net === 'youtube' || net === 'linkedin') ? '<input type="text" class="myias-vtitle" placeholder="Titre" value="' + esc(v.title || '') + '">' : '') +
         (net === 'tiktok' ? '<div class="myias-tt"><p class="myias-muted">Chargement du compte TikTok…</p></div>' : '') +
+        '<div class="myias-seo"><span class="myias-seo-score"></span><span class="myias-seo-tips"></span><button type="button" class="button-link myias-seo-go">🔎 Optimiser pour la recherche</button></div><div class="myias-seo-out" hidden></div>' +
         '<p class="myias-warn"></p></article>';
     }
     function renderVariants(vars) {
@@ -255,14 +258,54 @@
         if (len > n.limit) { w.push('Texte trop long : il sera coupé.'); }
         if (!n.links && $('#myias-link').value) { w.push('Lien non cliquable sur ' + n.label + ' : pensez au « lien en bio ».'); }
         $('.myias-warn', card).textContent = w.join(' ');
+        seoScore(card);
       });
     }
+    /* SEO social : note de trouvabilité (calculée ici, sans IA). */
+    function fold(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    function seoScore(card) {
+      var box = $('.myias-seo', card); if (!box) { return; }
+      var S = C.seo || { keywords: [], nets: {} }, net = card.dataset.net, n = S.nets[net] || {}, t = $('textarea', card).value, ft = fold(t);
+      var kws = (S.keywords || []).map(fold).filter(Boolean), tips = [], pts = 0, max = 0;
+      if (!t.trim()) { $('.myias-seo-score', box).textContent = ''; $('.myias-seo-tips', box).textContent = ''; return; }
+      if (!kws.length) { $('.myias-seo-score', box).innerHTML = '<span class="myias-tag is-muted">Recherche</span>'; $('.myias-seo-tips', box).innerHTML = 'Ajoutez vos mots-clés de recherche dans <a href="' + esc((C.urls && C.urls.brand) || '#') + '">Marque et ton</a>.'; return; }
+      var found = kws.filter(function (k) { return ft.indexOf(k) > -1; }), head = fold(t.split('\n')[0].slice(0, 125));
+      max += 40; if (found.length) { pts += 40; } else { tips.push('aucun de vos mots-clés (ex. « ' + S.keywords[0] + ' »)'); }
+      max += 20; if (kws.some(function (k) { return head.indexOf(k) > -1; })) { pts += 20; } else if (found.length) { tips.push('mot-clé à placer dans la première phrase'); }
+      var tags = (t.match(/#[\w\u00C0-\u017F]+/g) || []).length, lim = n.tags || 0;
+      max += 15; if (lim ? (tags >= 1 && tags <= lim) : !tags) { pts += 15; } else if (lim && !tags) { tips.push('1 à ' + lim + ' # précis'); } else { tips.push(lim ? 'trop de # (' + lim + ' au plus)' : 'pas de # sur ce réseau'); }
+      if (n.alt && state.images.length) { max += 15; if (($('#myias-alt') || {}).value) { pts += 15; } else { tips.push('texte alternatif de l’image'); } }
+      var tt = $('.myias-vtitle', card);
+      if (tt) { max += 10; if (kws.some(function (k) { return fold(tt.value).indexOf(k) > -1; })) { pts += 10; } else { tips.push('mot-clé dans le titre'); } } else { max += 10; if (t.length >= 60) { pts += 10; } else { tips.push('texte un peu court pour être trouvé'); } }
+      var stuffed = kws.some(function (k) { return ft.split(k).length - 1 > 3; }); if (stuffed) { pts = Math.max(0, pts - 20); tips.push('mot-clé trop répété'); }
+      var sc = Math.round(pts * 100 / max), cls = sc >= 75 ? 'is-fort' : (sc >= 45 ? 'is-moyen' : 'is-bad');
+      $('.myias-seo-score', box).innerHTML = '<span class="myias-tag ' + cls + '" title="' + esc(n.tip || '') + '">Recherche ' + sc + '/100</span>';
+      $('.myias-seo-tips', box).textContent = tips.length ? 'À améliorer : ' + tips.slice(0, 3).join(' · ') + '.' : 'Bien optimisé pour la recherche.';
+    }
     $('#myias-link').addEventListener('input', refreshWarnings);
+    $('#myias-alt').addEventListener('input', refreshWarnings);
+    $('#myias-variants').addEventListener('input', function (e) { if (e.target.classList.contains('myias-vtitle')) { refreshWarnings(); } });
     $('#myias-variants').addEventListener('click', function (e) {
       var card = e.target.closest('.myias-variant');
       if (!card) { return; }
       if (e.target.closest('.myias-vremove')) { card.remove(); return; }
       if (e.target.closest('.myias-rw-toggle')) { var m = $('.myias-rw-menu', card); m.hidden = !m.hidden; return; }
+      if (e.target.closest('.myias-seo-go')) {
+        var ta0 = $('textarea', card), out = $('.myias-seo-out', card), go = e.target.closest('.myias-seo-go');
+        ta0.classList.add('is-busy'); go.disabled = true;
+        api('/seo/optimize', 'POST', { text: ta0.value, network: card.dataset.net, video: !!state.video, images: state.images.length > 0 }).then(function (r) {
+          ta0.classList.remove('is-busy'); go.disabled = false;
+          if (!r.ok) { $('.myias-warn', card).textContent = r.message; return; }
+          var s = r.seo, alt = $('#myias-alt');
+          ta0.value = s.text;
+          if (alt && s.alt && !alt.value) { alt.value = s.alt; }
+          out.innerHTML = (s.keywords.length ? '<p><b>Mots-clés :</b> ' + esc(s.keywords.join(', ')) + '</p>' : '') + (s.spoken ? '<p><b>À dire dans les 3 premières secondes :</b> « ' + esc(s.spoken) + ' »</p>' : '') + (s.onscreen ? '<p><b>Texte à l’écran :</b> ' + esc(s.onscreen) + '</p>' : '') + (s.alt && alt && alt.value !== s.alt ? '<p><b>Texte alternatif proposé :</b> ' + esc(s.alt) + ' <button type="button" class="button-link myias-seo-alt" data-alt="' + esc(s.alt) + '">Utiliser</button></p>' : '') + (s.tip ? '<p class="myias-muted">' + esc(s.tip) + '</p>' : '');
+          out.hidden = !out.innerHTML;
+          refreshWarnings();
+        });
+        return;
+      }
+      if (e.target.closest('.myias-seo-alt')) { $('#myias-alt').value = e.target.closest('.myias-seo-alt').dataset.alt; refreshWarnings(); return; }
       var how = e.target.closest('[data-how]');
       if (how) {
         $('.myias-rw-menu', card).hidden = true;
@@ -347,12 +390,12 @@
       }
       var ttOpts = ttRead();
       var body = {
-        accounts: accounts, texts: texts, media: { images: state.images.map(function (m) { return m.id || m.url; }), video: state.video, tiktok: ttOpts || undefined }, link: $('#myias-link').value, title: title,
+        accounts: accounts, texts: texts, media: { images: state.images.map(function (m) { return m.id || m.url; }), video: state.video, tiktok: ttOpts || undefined, ai_media: $('#myias-aimedia').checked ? 1 : 0 }, link: $('#myias-link').value, title: title, alt: $('#myias-alt').value,
         when: w, source_type: state.src === 'idea' ? (state.sourceId ? 'post' : 'idea') : state.src, source_id: state.sourceId, goal: goal(), campaign_id: +$('#myias-campaign').value,
         cost_minutes: +$('#myias-cost').value || 0, ad_spend: +$('#myias-ad').value || 0, recycle: $('#myias-recycle').checked ? 1 : 0, ai: Object.keys(state.variants).length ? 1 : 0
       };
       busy(btn, true);
-      var req = edit ? api('/posts/' + edit.id, 'POST', { content: texts[edit.network] !== undefined ? texts[edit.network] : texts[Object.keys(texts)[0]], link: body.link, media: { images: body.media.images, video: body.media.video, title: title, tiktok: ttOpts || undefined }, when: w, campaign_id: body.campaign_id, cost_minutes: body.cost_minutes, ad_spend: body.ad_spend, recycle: body.recycle }) : api('/posts', 'POST', body);
+      var req = edit ? api('/posts/' + edit.id, 'POST', { content: texts[edit.network] !== undefined ? texts[edit.network] : texts[Object.keys(texts)[0]], link: body.link, media: { images: body.media.images, video: body.media.video, title: title, alt: body.alt, tiktok: ttOpts || undefined, ai_media: body.media.ai_media }, when: w, campaign_id: body.campaign_id, cost_minutes: body.cost_minutes, ad_spend: body.ad_spend, recycle: body.recycle }) : api('/posts', 'POST', body);
       req.then(function (r) {
         busy(btn, false);
         if (!r.ok) { msg($('.myias-save-msg', root), r.message, true); return; }
@@ -370,6 +413,8 @@
       $('#myias-link').value = edit.link || '';
       (edit.media.images || []).forEach(function (m) { state.images.push({ id: m, url: typeof m === 'number' ? '' : m }); });
       state.video = edit.media.video || 0;
+      $('#myias-alt').value = edit.media.alt || '';
+      $('#myias-aimedia').checked = !!edit.media.ai_media;
       renderMedia();
       if (edit.status === 'scheduled') { when.value = 'date'; $('.myias-date-wrap', root).hidden = false; $('#myias-date').value = edit.date + 'T' + edit.time; } else { when.value = 'draft'; }
       updateSaveLabel();
@@ -535,6 +580,20 @@
 
   /* ---------------------------------------------------------------- Marque */
   function brand() {
+    var kb = $('#myias-seo-suggest');
+    if (kb) {
+      kb.addEventListener('click', function () {
+        var ta = $('textarea[name="seo_keywords"]'), m = $('.myias-seo-kw-msg');
+        kb.disabled = true; m.textContent = 'L’IA lit votre site…';
+        api('/seo/keywords', 'POST', {}).then(function (r) {
+          kb.disabled = false;
+          if (!r.ok) { m.textContent = r.message; return; }
+          var have = ta.value.split(/[,\n]+/).map(function (x) { return x.trim(); }).filter(Boolean), low = have.map(function (x) { return x.toLowerCase(); });
+          r.keywords.forEach(function (k) { if (low.indexOf(k.toLowerCase()) < 0) { have.push(k); } });
+          ta.value = have.join(', '); m.textContent = r.keywords.length + ' propositions ajoutées : gardez les plus justes, puis enregistrez.';
+        });
+      });
+    }
     var b = $('#myias-analyze');
     if (!b) { return; }
     b.addEventListener('click', function () {

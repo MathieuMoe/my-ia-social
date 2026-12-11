@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,12 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 1.9.0 =
+* Nouveau (Pro) : Commentaire → message privé. Un mot-clé en commentaire sous une publication Facebook ou Instagram (ex. « MENU ») déclenche l’envoi d’un message privé avec un lien suivi et, au choix, un code promo WooCommerce (fixe ou unique à usage unique). L’IA peut aussi reconnaître la demande formulée autrement. Règles de Meta respectées : une réponse privée par commentaire, dans les 7 jours ; un seul message par personne et par publication. Relevé toutes les 5 minutes.
+* Nouveau : Transparence IA (règlement européen sur l’IA, article 50). Mention « Contenu créé avec l’aide de l’IA » sur les textes de l’IA publiés sans relecture humaine (ou sur tous), toujours sur les images et vidéos générées par l’IA (étiquette native TikTok et YouTube), mention sur les réponses automatiques aux commentaires, et registre téléchargeable (qui a relu, quand, mention appliquée).
+* Nouveau : SEO social. Mots-clés de recherche dans Marque et ton (proposés par l’IA d’après le site), note « Recherche » de chaque variante dans le Studio avec les points à améliorer, bouton « Optimiser pour la recherche » (texte, texte alternatif, phrase à dire et texte à l’écran pour les vidéos).
+* Studio : texte alternatif de l’image (repris de la médiathèque), envoyé à Instagram, Pinterest, LinkedIn, Bluesky et Mastodon ; case « image ou vidéo générée par l’IA ».
 
 = 1.8.0 =
 * TikTok : nouveau panneau de publication dans le Studio, conforme aux règles de TikTok. Il affiche le compte TikTok utilisé et laisse choisir qui peut voir la publication (sans choix imposé), autoriser ou non les commentaires, le duo et le stitch (selon les réglages du compte), et déclarer un contenu commercial (« Votre marque » ou « Contenu de marque »), avec la mention d’accord sur la musique.

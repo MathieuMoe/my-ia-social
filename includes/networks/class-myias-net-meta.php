@@ -104,6 +104,19 @@ class MYIAS_Net_Facebook extends MYIAS_Network {
 		return is_wp_error( $r ) ? self::perm( $r ) : true;
 	}
 
+	/** Réponse privée à un commentaire (Messenger) : une fois par commentaire, dans les 7 jours. */
+	public function private_reply( array $account, array $msg, $text ) {
+		return self::send_private( $this, $account, $msg, $text );
+	}
+
+	public static function send_private( MYIAS_Network $net, array $account, array $msg, $text ) {
+		$r = $net->http( 'POST', self::GRAPH . 'me/messages', array( 'recipient' => array( 'comment_id' => (string) $msg['remote_id'] ), 'message' => array( 'text' => mb_substr( (string) $text, 0, 1000 ) ), 'access_token' => $account['tokens']['access_token'] ) );
+		if ( is_wp_error( $r ) && preg_match( '/#10\b|#200\b|#230\b|permission|messaging/i', $r->get_error_message() ) ) {
+			return new WP_Error( 'myias_perm', $r->get_error_message() . ' — Reconnectez le compte dans Réseaux pour autoriser l’envoi de messages privés.' );
+		}
+		return is_wp_error( $r ) ? $r : true;
+	}
+
 	public function hide( array $account, array $msg ) {
 		$r = $this->http( 'POST', self::GRAPH . rawurlencode( $msg['remote_id'] ), array( 'is_hidden' => true, 'access_token' => $account['tokens']['access_token'] ) );
 		return is_wp_error( $r ) ? self::perm( $r ) : true;
@@ -143,7 +156,7 @@ class MYIAS_Net_Instagram extends MYIAS_Network {
 		if ( count( $imgs ) > 1 ) {
 			$children = array();
 			foreach ( $imgs as $img ) {
-				$r = $this->http( 'POST', $base . '/media', array( 'image_url' => $this->media_url( $img ), 'is_carousel_item' => true, 'access_token' => $tok ) );
+				$r = $this->http( 'POST', $base . '/media', array( 'image_url' => $this->media_url( $img ), 'is_carousel_item' => true, 'access_token' => $tok ) + self::alt( $post ) );
 				if ( is_wp_error( $r ) ) {
 					return $r;
 				}
@@ -151,7 +164,7 @@ class MYIAS_Net_Instagram extends MYIAS_Network {
 			}
 			$r = $this->http( 'POST', $base . '/media', array( 'media_type' => 'CAROUSEL', 'children' => implode( ',', $children ), 'caption' => $text, 'access_token' => $tok ) );
 		} else {
-			$r = $this->http( 'POST', $base . '/media', array( 'image_url' => $this->media_url( $imgs[0] ), 'caption' => $text, 'access_token' => $tok ) );
+			$r = $this->http( 'POST', $base . '/media', array( 'image_url' => $this->media_url( $imgs[0] ), 'caption' => $text, 'access_token' => $tok ) + self::alt( $post ) );
 		}
 		if ( is_wp_error( $r ) ) {
 			return $r;
@@ -213,6 +226,17 @@ class MYIAS_Net_Instagram extends MYIAS_Network {
 	public function reply( array $account, array $msg, $text ) {
 		$r = $this->http( 'POST', MYIAS_Net_Facebook::GRAPH . rawurlencode( $msg['remote_id'] ) . '/replies', array( 'message' => $text, 'access_token' => $account['tokens']['access_token'] ) );
 		return is_wp_error( $r ) ? MYIAS_Net_Facebook::perm( $r ) : true;
+	}
+
+	/** Texte alternatif de l'image (accessibilité et recherche Instagram). */
+	private static function alt( array $post ) {
+		$a = trim( (string) ( $post['alt'] ?? '' ) );
+		return '' === $a ? array() : array( 'alt_text' => mb_substr( $a, 0, 1000 ) );
+	}
+
+	/** Réponse privée à un commentaire Instagram (une fois par commentaire, dans les 7 jours). */
+	public function private_reply( array $account, array $msg, $text ) {
+		return MYIAS_Net_Facebook::send_private( $this, $account, $msg, $text );
 	}
 
 	public function hide( array $account, array $msg ) {

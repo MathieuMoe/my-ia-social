@@ -519,5 +519,6 @@ class MYIAS_Guard {
 		$alc = self::opt( 'guard_alcohol' );
 		echo '<fieldset class="myias-levels"><legend>Alcool (loi Évin)</legend>' . $r( 'guard_alcohol', 'auto', 'Détecter d’après le secteur et les catégories de produits', $alc ) . $r( 'guard_alcohol', 'on', 'Toujours appliquer', $alc ) . $r( 'guard_alcohol', 'off', 'Ne pas appliquer', $alc ) . '</fieldset>' . $c( 'guard_evin_auto', 'Ajouter automatiquement la mention « L’abus d’alcool est dangereux pour la santé… »' ); // phpcs:ignore WordPress.Security.EscapeOutput
 		echo '<label class="myias-block">Mots et expressions interdits <small class="myias-muted">(un par ligne ou séparés par des virgules)</small><textarea name="guard_words" rows="3" class="large-text">' . esc_textarea( self::opt( 'guard_words' ) ) . '</textarea></label><p><button class="button button-primary">Enregistrer</button></p></form>';
+		do_action( 'myias_guard_after' );
 	}
 }

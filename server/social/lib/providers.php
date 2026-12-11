@@ -44,8 +44,8 @@ final class Providers {
 			case 'instagram':
 				$scopes = array( 'pages_show_list', 'pages_read_engagement', 'business_management' );
 				$scopes = 'facebook' === $network
-					? array_merge( $scopes, array( 'pages_manage_posts', 'read_insights', 'pages_read_user_content', 'pages_manage_engagement' ) )
-					: array_merge( $scopes, array( 'instagram_basic', 'instagram_content_publish', 'instagram_manage_insights', 'instagram_manage_comments' ) );
+					? array_merge( $scopes, array( 'pages_manage_posts', 'read_insights', 'pages_read_user_content', 'pages_manage_engagement', 'pages_messaging' ) )
+					: array_merge( $scopes, array( 'instagram_basic', 'instagram_content_publish', 'instagram_manage_insights', 'instagram_manage_comments', 'instagram_manage_messages' ) );
 				$args = array( 'client_id' => $app['client_id'], 'redirect_uri' => $redirect, 'state' => $state, 'response_type' => 'code' );
 				// Facebook Login for Business : une « configuration » (config_id)
 				// remplace la liste des autorisations ; sinon, scope classique.

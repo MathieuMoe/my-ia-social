@@ -26,6 +26,7 @@ class MYIAS_Settings {
 			'brand_hashtags'   => '',
 			'brand_avoid'      => '',
 			'brand_cta'        => '',
+			'seo_keywords'     => '',
 			'brand_language'   => '',
 			'brand_country'    => 'FR',
 			'brand_sector'     => '',

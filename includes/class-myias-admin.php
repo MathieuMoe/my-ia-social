@@ -235,12 +235,13 @@ class MYIAS_Admin {
 				'networks' => $nets,
 				'pro'      => MYIAS_Plan::pro(),
 				'aiLeft'   => MYIAS_Plan::pro() ? -1 : MYIAS_Plan::ai_left(),
-				'urls'     => array( 'studio' => self::url( 'studio' ), 'calendar' => self::url( 'calendar' ), 'posts' => self::url( 'posts' ), 'networks' => self::url( 'networks' ) ),
+				'urls'     => array( 'studio' => self::url( 'studio' ), 'calendar' => self::url( 'calendar' ), 'posts' => self::url( 'posts' ), 'networks' => self::url( 'networks' ), 'brand' => self::url( 'brand' ) ),
 				'today'    => wp_date( 'Y-m-d' ),
 				'now'      => wp_date( 'Y-m-d\TH:i' ),
 				'weekStart'=> (int) get_option( 'start_of_week', 1 ),
 				'months'   => array( 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre' ),
 				'days'     => array( 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.' ),
+				'seo'      => MYIAS_SEO::js(),
 			)
 		);
 	}
@@ -570,6 +571,8 @@ class MYIAS_Admin {
 		// Colonne de droite : variantes.
 		echo '<section class="myias-card myias-compose"><h3>4. Les publications</h3><p class="myias-angle"></p><div id="myias-variants" class="myias-variants"><p class="myias-empty">Les textes adaptés à chaque réseau apparaîtront ici. Vous pourrez tout modifier.</p></div>';
 		echo '<div class="myias-common"><div class="myias-media-bar"><button type="button" class="button" id="myias-media"><span class="dashicons dashicons-format-image"></span> Images</button><button type="button" class="button" id="myias-video"><span class="dashicons dashicons-video-alt3"></span> Vidéo</button><div id="myias-media-list" class="myias-media-list"></div></div>';
+		echo '<label class="myias-alt-wrap" hidden>Texte alternatif de l’image <small>(décrit l’image aux personnes malvoyantes et aide la recherche Instagram, Pinterest, LinkedIn…)</small><input type="text" id="myias-alt" maxlength="250" placeholder="ex. Bouteille de rhum arrangé ananas-vanille sur une table en bois"></label>';
+		echo '<label class="myias-check myias-aimedia"><input type="checkbox" id="myias-aimedia"><span>Image ou vidéo générée ou retouchée par l’IA <small>(elle sera signalée au public, comme l’exige le règlement européen sur l’IA)</small></span></label>';
 		echo '<label>Lien vers le site <small>(transformé en lien suivi : clics et ventes comptés)</small><input type="url" id="myias-link" placeholder="https://"></label>';
 		echo '<div class="myias-row2"><label>Quand<select id="myias-when"><option value="queue">Au meilleur moment (file)</option><option value="now">Tout de suite</option><option value="date">À une date…</option><option value="draft">Brouillon</option></select></label><label class="myias-date-wrap" hidden>Date et heure<input type="datetime-local" id="myias-date"></label></div>';
 		echo '<details class="myias-more"><summary>Campagne, coût et recyclage</summary><div class="myias-row2"><label>Campagne<select id="myias-campaign"><option value="0">—</option>';
@@ -918,6 +921,7 @@ class MYIAS_Admin {
 			'brand_hashtags' => array( 'Vos mots-clés (#) habituels', 'text', '#vin #bordeaux' ),
 			'brand_cta'      => array( 'Appel à l’action préféré', 'text', 'ex. Découvrez la sélection sur notre site' ),
 			'brand_avoid'    => array( 'À éviter', 'text', 'ex. tutoiement, superlatifs, sujets politiques' ),
+			'seo_keywords'   => array( 'Mots-clés de recherche (SEO social) — ce que vos clients tapent pour vous trouver, séparés par des virgules', 'textarea', 'ex. vin bio bordeaux, cadeau vin, caviste en ligne, idée apéro' ),
 		);
 		foreach ( $f as $k => $x ) {
 			echo '<label>' . esc_html( $x[0] ) . ( 'textarea' === $x[1] ? '<textarea name="' . esc_attr( $k ) . '" rows="3" placeholder="' . esc_attr( $x[2] ) . '">' . esc_textarea( (string) $s[ $k ] ) . '</textarea>' : '<input type="text" name="' . esc_attr( $k ) . '" value="' . esc_attr( (string) $s[ $k ] ) . '" placeholder="' . esc_attr( $x[2] ) . '">' ) . '</label>';
@@ -931,6 +935,7 @@ class MYIAS_Admin {
 			echo '<option value="' . esc_attr( $k ) . '"' . selected( $s['brand_emojis'], $k, false ) . '>' . esc_html( $l ) . '</option>';
 		}
 		echo '</select></label><label>Langue des publications<input type="text" name="brand_language" value="' . esc_attr( (string) $s['brand_language'] ) . '" placeholder="' . esc_attr( MYIAS_Studio::language() ) . '"></label></div>';
+		echo '<p class="myias-seo-kw"><button type="button" class="button" id="myias-seo-suggest"><span class="dashicons dashicons-search"></span> Proposer des mots-clés de recherche avec l’IA</button> <span class="myias-muted myias-seo-kw-msg"></span></p>';
 		echo '<p><button class="button button-primary">Enregistrer</button></p></form>';
 	}
 
@@ -1043,7 +1048,7 @@ class MYIAS_Admin {
 			foreach ( array( 'brand_name', 'brand_sector', 'brand_hashtags', 'brand_cta', 'brand_avoid', 'brand_language', 'brand_tone', 'brand_emojis' ) as $k ) {
 				$v[ $k ] = isset( $_POST[ $k ] ) ? sanitize_text_field( wp_unslash( $_POST[ $k ] ) ) : '';
 			}
-			foreach ( array( 'brand_about', 'brand_audience' ) as $k ) {
+			foreach ( array( 'brand_about', 'brand_audience', 'seo_keywords' ) as $k ) {
 				$v[ $k ] = isset( $_POST[ $k ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $k ] ) ) : '';
 			}
 			MYIAS_Settings::update( $v );

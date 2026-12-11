@@ -20,7 +20,7 @@ class MYIAS_Plan {
 		if ( self::pro() ) {
 			return true;
 		}
-		return ! in_array( $feature, array( 'advisor', 'metrics', 'revenue', 'roi', 'recycle', 'auto', 'report', 'campaigns', 'agents', 'inbox', 'shop', 'guard_ai' ), true );
+		return ! in_array( $feature, array( 'advisor', 'metrics', 'revenue', 'roi', 'recycle', 'auto', 'report', 'campaigns', 'agents', 'inbox', 'shop', 'guard_ai', 'dm' ), true );
 	}
 
 	public static function can_add_account() {
@@ -225,6 +225,10 @@ class MYIAS_Posts {
 		if ( ! empty( $m['video'] ) ) {
 			$out['video'] = is_numeric( $m['video'] ) ? (int) $m['video'] : esc_url_raw( (string) $m['video'] );
 		}
+		// Image ou vidéo générée ou retouchée par l'IA (transparence, règlement européen sur l'IA).
+		if ( ! empty( $m['ai_media'] ) ) {
+			$out['ai_media'] = true;
+		}
 		// Choix faits dans le panneau TikTok (confidentialité, interactions, contenu commercial).
 		if ( ! empty( $m['tiktok'] ) && class_exists( 'MYIAS_Net_Tiktok' ) ) {
 			$out['tiktok'] = MYIAS_Net_Tiktok::clean_options( $m['tiktok'] );
@@ -245,7 +249,7 @@ class MYIAS_Posts {
 			$row['link'] = esc_url_raw( (string) $data['link'] );
 		}
 		if ( isset( $data['media'] ) ) {
-			$row['media'] = wp_json_encode( self::clean_media( (array) $data['media'] ) + array( 'title' => (string) ( $data['media']['title'] ?? ( $p['media']['title'] ?? '' ) ), 'alt' => (string) ( $data['media']['alt'] ?? ( $p['media']['alt'] ?? '' ) ) ) );
+			$row['media'] = wp_json_encode( self::clean_media( (array) $data['media'] ) + array( 'title' => (string) ( $data['media']['title'] ?? ( $p['media']['title'] ?? '' ) ), 'alt' => (string) ( $data['media']['alt'] ?? ( $p['media']['alt'] ?? '' ) ) ) + array_intersect_key( (array) $p['media'], array( 'review' => 1, 'aiact' => 1 ) ) );
 		}
 		if ( isset( $data['when'] ) ) {
 			$w = (string) $data['when'];
@@ -460,6 +464,7 @@ class MYIAS_Posts {
 			'alt'    => (string) ( $p['media']['alt'] ?? '' ),
 			'shop'   => 'product' === $p['source_type'],
 			'tiktok' => (array) ( $p['media']['tiktok'] ?? array() ),
+			'ai_media' => ! empty( $p['media']['ai_media'] ),
 		);
 		if ( $net->needs && 'video' !== $net->needs && empty( $payload['images'] ) && $p['source_id'] ) {
 			$thumb = get_post_thumbnail_id( $p['source_id'] );

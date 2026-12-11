@@ -103,13 +103,13 @@ class MYIAS_Inbox {
 	}
 
 	/** Relève les messages de tous les comptes compatibles. @return int nouveaux messages */
-	public static function fetch() {
+	public static function fetch( array $only = array() ) {
 		global $wpdb;
 		$t    = MYIAS_DB::t( 'messages' );
 		$errs = array();
 		$new  = 0;
 		foreach ( MYIAS_Accounts::all() as $a ) {
-			if ( ! in_array( $a['network'], self::NETWORKS, true ) || 'ok' !== $a['status'] ) {
+			if ( ! in_array( $a['network'], self::NETWORKS, true ) || 'ok' !== $a['status'] || ( $only && ! in_array( $a['network'], $only, true ) ) ) {
 				continue;
 			}
 			$net = MYIAS_Networks::get( $a['network'] );
@@ -162,8 +162,12 @@ class MYIAS_Inbox {
 				}
 			}
 		}
-		update_option( 'myias_inbox_err', $errs, false );
-		update_option( 'myias_inbox_fetched', time(), false );
+		update_option( 'myias_inbox_err', $only ? array_diff_key( (array) get_option( 'myias_inbox_err', array() ), array_flip( array_column( array_filter( MYIAS_Accounts::all(), function ( $a ) use ( $only ) {
+			return in_array( $a['network'], $only, true );
+		} ), 'id' ) ) ) + $errs : $errs, false );
+		if ( ! $only ) {
+			update_option( 'myias_inbox_fetched', time(), false );
+		}
 		return $new;
 	}
 
@@ -260,8 +264,11 @@ class MYIAS_Inbox {
 
 	/* ------------------------------------------------------------------ Actions */
 
-	/** Envoie une réponse publique. $user 0 = réponse automatique. */
-	public static function send( $id, $text, $user ) {
+	/**
+	 * Envoie une réponse publique. $user 0 = réponse automatique ; $label : mention « réponse automatique »
+	 * exigée par le règlement européen sur l'IA quand l'IA répond seule (désactivable pour un texte écrit par vous).
+	 */
+	public static function send( $id, $text, $user, $label = true ) {
 		$m    = self::get( $id );
 		$text = trim( (string) $text );
 		if ( ! $m || '' === $text ) {
@@ -280,6 +287,9 @@ class MYIAS_Inbox {
 		$acc = MYIAS_Accounts::ready( $m['account_id'] );
 		if ( ! $net || is_wp_error( $acc ) ) {
 			return is_wp_error( $acc ) ? $acc : new WP_Error( 'myias', 'Réseau inconnu.' );
+		}
+		if ( ! $user && $label && class_exists( 'MYIAS_AIAct' ) ) {
+			$text = MYIAS_AIAct::reply_label( $text, $net->limit );
 		}
 		$r = $net->reply( $acc, $m, $text );
 		if ( is_wp_error( $r ) ) {
@@ -377,8 +387,17 @@ class MYIAS_Inbox {
 		global $wpdb;
 		$t     = MYIAS_DB::t( 'messages' );
 		$f     = isset( $_GET['f'] ) ? sanitize_key( wp_unslash( $_GET['f'] ) ) : 'new'; // phpcs:ignore WordPress.Security.NonceVerification
-		$tabs  = array( 'new' => 'À traiter', 'answered' => 'Répondus', 'done' => 'Classés et masqués', 'all' => 'Tous' );
+		$tabs  = array( 'new' => 'À traiter', 'answered' => 'Répondus', 'done' => 'Classés et masqués', 'all' => 'Tous', 'dm' => 'Commentaire → message privé' );
 		$f     = isset( $tabs[ $f ] ) ? $f : 'new';
+		if ( 'dm' === $f ) {
+			echo '<div class="myias-tabs">';
+			foreach ( $tabs as $k => $l ) {
+				echo '<a class="' . ( $k === $f ? 'is-on' : '' ) . '" href="' . esc_url( MYIAS_Admin::url( 'inbox', array( 'f' => $k ) ) ) . '">' . esc_html( $l ) . '</a>';
+			}
+			echo '</div>';
+			MYIAS_Triggers::page();
+			return;
+		}
 		$where = array( 'new' => "status = 'new'", 'answered' => "status = 'answered'", 'done' => "status IN ('done','hidden')", 'all' => '1=1' )[ $f ];
 		$rows  = (array) $wpdb->get_results( "SELECT * FROM $t WHERE $where ORDER BY urgent DESC, " . ( 'new' === $f ? "category = 'spam' ASC, " : '' ) . 'at DESC LIMIT 60', ARRAY_A ); // phpcs:ignore WordPress.DB
 		$compat = array_filter( MYIAS_Accounts::all(), function ( $a ) {
@@ -438,7 +457,7 @@ class MYIAS_Inbox {
 			. $c( 'inbox_alert', 'M’alerter par e-mail en cas de réclamation ou de message urgent' )
 			. $c( 'inbox_auto_reply', 'Répondre automatiquement aux questions dont la réponse figure dans mes réponses validées <small class="myias-muted">(après 10 minutes, 30 par jour au plus, jamais aux réclamations)</small>' )
 			. $c( 'inbox_auto_hide', 'Masquer automatiquement le spam sur Facebook et Instagram' )
-			. '<p><button class="button button-primary">Enregistrer</button></p><p class="myias-muted">Facebook et Instagram : pour lire et répondre aux commentaires, reconnectez vos comptes une fois (nouvelle autorisation « commentaires »). Les messages privés ne sont pas encore pris en charge.</p>';
+			. '<p><button class="button button-primary">Enregistrer</button></p><p class="myias-muted">Facebook et Instagram : pour lire et répondre aux commentaires, reconnectez vos comptes une fois (nouvelle autorisation « commentaires »). Les messages privés reçus ne sont pas encore affichés ici ; l’onglet « Commentaire → message privé » envoie des messages privés en réponse à un mot-clé.</p>';
 		echo self::form( 'settings', 0, $f, $inner, 'myias-card' ); // phpcs:ignore WordPress.Security.EscapeOutput
 	}
 }

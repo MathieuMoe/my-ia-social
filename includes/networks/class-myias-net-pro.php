@@ -175,7 +175,7 @@ class MYIAS_Net_Youtube extends MYIAS_Network {
 			'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
 			array(
 				'snippet' => array( 'title' => mb_substr( $title, 0, 100 ), 'description' => $desc, 'categoryId' => '22' ),
-				'status'  => array( 'privacyStatus' => 'public', 'selfDeclaredMadeForKids' => false ),
+				'status'  => array( 'privacyStatus' => 'public', 'selfDeclaredMadeForKids' => false, 'containsSyntheticMedia' => ! empty( $post['ai_media'] ) ),
 			),
 			$auth + array( 'X-Upload-Content-Type' => $f['type'], 'X-Upload-Content-Length' => (string) strlen( $f['data'] ) )
 		);

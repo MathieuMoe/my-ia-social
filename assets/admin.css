@@ -241,3 +241,17 @@ ol.myias-ai-list>li.myias-ai{display:block;grid-template-columns:none}ol.myias-a
 .myias-tt-warn:empty{display:none}
 .myias-tt .myias-check{align-items:flex-start!important;margin:0}
 .myias-tt .myias-check input{margin-top:2px}
+
+/* SEO social */
+.myias-seo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 0;font-size:12px;color:#475569}
+.myias-seo-tips{flex:1 1 220px}
+.myias-seo-go{font-size:12px}
+.myias-seo-out{margin-top:6px;padding:8px 10px;border-left:3px solid #6366f1;background:#eef2ff;border-radius:4px;font-size:12px}
+.myias-seo-out p{margin:2px 0}
+.myias-alt-wrap{display:block;margin:8px 0}
+.myias-alt-wrap[hidden]{display:none}
+.myias-alt-wrap input{width:100%}
+.myias-aimedia small{color:#64748b}
+.myias-dm-rules td{vertical-align:middle}
+.myias-dm-intro p{margin:.4em 0}
+.myias-aiact-reg{margin:8px 0}

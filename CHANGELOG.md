@@ -1,5 +1,11 @@
 # Journal des versions — MyIASocial
 
+## 1.9.0 — 11 décembre 2026
+
+- **Commentaire → message privé** (Pro, `class-myias-triggers.php`) : règles par mot-clé (mot entier, accents et casse ignorés) et reconnaissance par l’IA (20 commentaires par relevé au plus), réseaux et publications ciblés, message avec `{prenom}`, `{lien}` (lien suivi) et `{code}` (code WooCommerce fixe ou unique copié sur un modèle, usage unique, 30 jours), réponse publique facultative à variantes. Envoi par `POST me/messages` (`recipient.comment_id`) ; 7 jours, une fois par commentaire, une fois par personne et par publication, 200 par jour. Relevé Facebook/Instagram toutes les 5 minutes quand une règle est active. Table `myias_dms`, onglet dans Messages. Relais : `pages_messaging` et `instagram_manage_messages`.
+- **Transparence IA** (`class-myias-aiact.php`) : relecture humaine enregistrée (Studio, modification, publication manuelle, validation client) ; mention ajoutée avant l’envoi selon le mode (sans relecture / toujours / jamais), en gardant la place dans la limite du réseau ; `is_aigc` (TikTok) et `containsSyntheticMedia` (YouTube) pour les médias IA ; mention sur les réponses automatiques de la messagerie ; registre et export CSV dans Garde-fou.
+- **SEO social** (`class-myias-seo.php`) : réglage `seo_keywords`, routes `POST /seo/optimize` et `POST /seo/keywords`, note « Recherche » calculée dans le Studio, texte alternatif repris de la médiathèque et envoyé à Instagram (`alt_text`).
+
 ## 1.8.0 — 11 décembre 2026
 
 - **TikTok — panneau de publication conforme** (Studio) : compte utilisé (pseudo, avatar), choix obligatoire de la confidentialité parmi celles permises par TikTok (aucune valeur par défaut), cases Commentaires / Duo / Stitch (grisées si désactivées dans le compte ; Duo et Stitch seulement pour les vidéos), « Divulguer un contenu commercial » avec « Votre marque » / « Contenu de marque » (libellés « Contenu promotionnel » / « Partenariat rémunéré », privé interdit pour le contenu de marque), mention d’accord (musique, contenu de marque), avertissement de durée maximale.

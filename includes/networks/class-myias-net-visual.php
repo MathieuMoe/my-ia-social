@@ -223,6 +223,7 @@ class MYIAS_Net_Tiktok extends MYIAS_Network {
 			'auto_add_music'       => true,
 			'brand_content_toggle' => $o['branded'],
 			'brand_organic_toggle' => $o['own_brand'],
+			'is_aigc'              => ! empty( $post['ai_media'] ),
 		);
 		if ( ! empty( $post['video'] ) ) {
 			if ( $ci['max_sec'] && is_numeric( $post['video'] ) ) {
