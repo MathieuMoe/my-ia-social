@@ -141,8 +141,8 @@
     $('#myias-media-list').addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) { return; }
-      if (b.dataset.v) { state.video = 0; } else { state.images.splice(+b.dataset.i, 1); }
-      renderMedia(); refreshWarnings();
+      if (b.dataset.v) { state.video = 0; state.videoSec = 0; } else { state.images.splice(+b.dataset.i, 1); }
+      renderMedia(); refreshWarnings(); ttRefresh();
     });
     $('#myias-media').addEventListener('click', function () {
       pickMedia(true, 'image', function (sel) {
@@ -150,7 +150,8 @@
         renderMedia(); refreshWarnings();
       });
     });
-    $('#myias-video').addEventListener('click', function () { pickMedia(false, 'video', function (sel) { state.video = sel[0].id; renderMedia(); refreshWarnings(); }); });
+    $('#myias-video').addEventListener('click', function () { pickMedia(false, 'video', function (sel) { state.video = sel[0].id; state.videoSec = secs(sel[0].fileLength); renderMedia(); refreshWarnings(); ttRefresh(); }); });
+    function secs(t) { if (!t) { return 0; } return String(t).split(':').reduce(function (a, x) { return a * 60 + (+x || 0); }, 0); }
 
     var when = $('#myias-when');
     when.addEventListener('change', function () { $('.myias-date-wrap', root).hidden = when.value !== 'date'; if (when.value === 'date' && !$('#myias-date').value) { $('#myias-date').value = C.now; } updateSaveLabel(); });
@@ -165,6 +166,7 @@
         [['hook', 'Accroche plus forte'], ['shorter', 'Plus court'], ['longer', 'Plus développé'], ['sales', 'Plus vendeur'], ['fun', 'Plus léger'], ['pro', 'Plus professionnel'], ['emojis', 'Ajouter des émojis'], ['hashtag', 'Meilleurs #'], ['fix', 'Corriger les fautes'], ['en', 'En anglais'], ['es', 'En espagnol']].map(function (x) { return '<button type="button" data-how="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
         '</div></div><button type="button" class="button-link myias-vremove" aria-label="Retirer">×</button></header><textarea rows="7">' + esc(v.text || '') + '</textarea>' +
         ((net === 'pinterest' || net === 'youtube' || net === 'linkedin') ? '<input type="text" class="myias-vtitle" placeholder="Titre" value="' + esc(v.title || '') + '">' : '') +
+        (net === 'tiktok' ? '<div class="myias-tt"><p class="myias-muted">Chargement du compte TikTok…</p></div>' : '') +
         '<p class="myias-warn"></p></article>';
     }
     function renderVariants(vars) {
@@ -172,7 +174,77 @@
       $('#myias-variants').innerHTML = keys.length ? keys.map(function (k) { return variantCard(k, vars[k]); }).join('') : '<p class="myias-empty">Aucun réseau choisi.</p>';
       $$('.myias-variant textarea', root).forEach(function (t) { t.addEventListener('input', refreshWarnings); });
       refreshWarnings();
+      ttLoad();
     }
+
+    /* Panneau TikTok : choix exigés par TikTok avant chaque publication (aucune valeur imposée). */
+    var tt = { creator: null, account: 0, opts: null };
+    function ttAccount() {
+      if (edit) { return edit.network === 'tiktok' ? edit.account : 0; }
+      var a = getAcc().filter(function (x) { return x.network === 'tiktok'; })[0];
+      return a ? a.id : 0;
+    }
+    function ttLoad() {
+      var box = $('.myias-tt', root);
+      if (!box) { return; }
+      var id = ttAccount();
+      if (!id) { box.innerHTML = '<p class="myias-muted">Cochez un compte TikTok (étape 3) pour régler la publication.</p>'; return; }
+      if (tt.creator && tt.account === id) { ttRender(); return; }
+      api('/tiktok/creator?account=' + id).then(function (r) {
+        if (!r.ok) { box.innerHTML = '<p class="is-bad">' + esc(r.message) + '</p>'; tt.creator = null; return; }
+        tt.creator = r.creator; tt.account = id; ttRender();
+      });
+    }
+    function ttRender() {
+      var box = $('.myias-tt', root), c = tt.creator;
+      if (!box || !c) { return; }
+      var o = tt.opts || {}, photo = !state.video;
+      var inter = [['comment', 'Commentaires'], ['duet', 'Duo'], ['stitch', 'Stitch']].filter(function (x) { return !photo || x[0] === 'comment'; });
+      box.innerHTML = '<p class="myias-tt-who">' + (c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : '') + 'Publié sur <b>' + esc(c.nickname || c.username) + '</b>' + (c.username ? ' <small>@' + esc(c.username) + '</small>' : '') + '</p>' +
+        '<label>Qui peut voir cette publication ?<select class="myias-tt-privacy"><option value="">— Choisir —</option>' + c.privacy.map(function (p) { return '<option value="' + p.value + '"' + (o.privacy === p.value ? ' selected' : '') + '>' + esc(p.label) + '</option>'; }).join('') + '</select></label>' +
+        '<div class="myias-tt-inter"><span>Autoriser :</span>' + inter.map(function (x) { var off = !c[x[0]]; return '<label class="myias-check' + (off ? ' is-off' : '') + '"' + (off ? ' title="Désactivé dans les paramètres de votre compte TikTok"' : '') + '><input type="checkbox" class="myias-tt-' + x[0] + '"' + (off ? ' disabled' : (o[x[0]] ? ' checked' : '')) + '> ' + x[1] + '</label>'; }).join('') + '</div>' +
+        '<label class="myias-check"><input type="checkbox" class="myias-tt-commercial"' + (o.own_brand || o.branded ? ' checked' : '') + '><span>Divulguer un contenu commercial <small>(promotion d’une marque, d’un produit ou d’un service)</small></span></label>' +
+        '<div class="myias-tt-com"' + (o.own_brand || o.branded ? '' : ' hidden') + '><label class="myias-check"><input type="checkbox" class="myias-tt-own"' + (o.own_brand ? ' checked' : '') + '><span><b>Votre marque</b> — vous faites la promotion de vous-même ou de votre entreprise</span></label>' +
+        '<label class="myias-check"><input type="checkbox" class="myias-tt-branded"' + (o.branded ? ' checked' : '') + '><span><b>Contenu de marque</b> — vous faites la promotion d’une autre marque ou d’un tiers</span></label><p class="myias-tt-label"></p></div>' +
+        '<p class="myias-tt-consent"></p><p class="myias-tt-warn is-bad"></p>' +
+        '<p class="myias-muted">Après la publication, TikTok peut mettre quelques minutes à traiter le contenu avant qu’il apparaisse sur le profil.</p>';
+      ttRefresh();
+    }
+    function ttRead() {
+      var box = $('.myias-tt', root);
+      if (!box || !tt.creator) { return null; }
+      var v = function (k) { var i = $('.myias-tt-' + k, box); return !!(i && i.checked && !i.disabled); };
+      var com = v('commercial');
+      return { privacy: $('.myias-tt-privacy', box).value, comment: v('comment'), duet: v('duet'), stitch: v('stitch'), own_brand: com && v('own'), branded: com && v('branded') };
+    }
+    function ttRefresh() {
+      var box = $('.myias-tt', root);
+      if (!box || !tt.creator) { return; }
+      // Duo et Stitch n'existent que pour les vidéos : on redessine si le type de média change.
+      var photo = !state.video, hasDuet = !!$('.myias-tt-duet', box);
+      if (photo === hasDuet) { tt.opts = ttRead(); ttRender(); return; }
+      var o = ttRead(), sel = $('.myias-tt-privacy', box), com = $('.myias-tt-commercial', box).checked;
+      $('.myias-tt-com', box).hidden = !com;
+      var priv = $('option[value="SELF_ONLY"]', sel);
+      if (priv) {
+        priv.disabled = o.branded;
+        priv.textContent = o.branded ? 'Moi uniquement (impossible pour un contenu de marque)' : 'Moi uniquement (privé)';
+        if (o.branded && sel.value === 'SELF_ONLY') { sel.value = ''; }
+      }
+      $('.myias-tt-label', box).textContent = o.branded ? 'Votre publication sera libellée « Partenariat rémunéré ».' : (o.own_brand ? 'Votre publication sera libellée « Contenu promotionnel ».' : '');
+      $('.myias-tt-consent', box).innerHTML = 'En publiant, vous acceptez ' + (o.branded ? 'la <a href="https://www.tiktok.com/legal/page/global/bc-policy/fr" target="_blank" rel="noopener">Politique relative au contenu de marque</a> et ' : '') + 'la <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/fr" target="_blank" rel="noopener">Confirmation d’utilisation de la musique</a> de TikTok.';
+      $('.myias-tt-warn', box).textContent = ttProblem() || '';
+    }
+    function ttProblem() {
+      var o = ttRead();
+      if (!o) { return $('.myias-tt', root) ? 'Le compte TikTok n’est pas encore chargé.' : ''; }
+      if (state.video && tt.creator.max_sec && state.videoSec > tt.creator.max_sec) { return 'Vidéo trop longue pour ce compte TikTok (' + tt.creator.max_sec + ' s au plus).'; }
+      if ($('.myias-tt-commercial', root).checked && !o.own_brand && !o.branded) { return 'Indiquez si vous faites la promotion de votre marque, d’un tiers, ou des deux.'; }
+      if (!o.privacy) { return 'Choisissez qui peut voir la publication TikTok.'; }
+      return '';
+    }
+    root.addEventListener('change', function (e) { if (e.target.closest('.myias-tt')) { ttRefresh(); } });
+    $('#myias-accounts').addEventListener('change', function () { if ($('.myias-tt', root)) { tt.creator = null; ttLoad(); } });
     function refreshWarnings() {
       $$('.myias-variant', root).forEach(function (card) {
         var n = netOf(card.dataset.net), t = $('textarea', card).value, len = t.length, w = [];
@@ -269,13 +341,18 @@
       if (edit) { accounts = [edit.account]; }
       if (!accounts.length) { msg($('.myias-save-msg', root), 'Cochez les comptes correspondant aux publications.', true); return; }
       var w = when.value === 'date' ? $('#myias-date').value.replace('T', ' ') : when.value;
+      if ($('.myias-tt', root) && (texts.tiktok !== undefined)) {
+        var ttp = ttProblem();
+        if (ttp) { msg($('.myias-save-msg', root), 'TikTok : ' + ttp, true); $('.myias-tt', root).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      }
+      var ttOpts = ttRead();
       var body = {
-        accounts: accounts, texts: texts, media: { images: state.images.map(function (m) { return m.id || m.url; }), video: state.video }, link: $('#myias-link').value, title: title,
+        accounts: accounts, texts: texts, media: { images: state.images.map(function (m) { return m.id || m.url; }), video: state.video, tiktok: ttOpts || undefined }, link: $('#myias-link').value, title: title,
         when: w, source_type: state.src === 'idea' ? (state.sourceId ? 'post' : 'idea') : state.src, source_id: state.sourceId, goal: goal(), campaign_id: +$('#myias-campaign').value,
         cost_minutes: +$('#myias-cost').value || 0, ad_spend: +$('#myias-ad').value || 0, recycle: $('#myias-recycle').checked ? 1 : 0, ai: Object.keys(state.variants).length ? 1 : 0
       };
       busy(btn, true);
-      var req = edit ? api('/posts/' + edit.id, 'POST', { content: texts[edit.network] !== undefined ? texts[edit.network] : texts[Object.keys(texts)[0]], link: body.link, media: { images: body.media.images, video: body.media.video, title: title }, when: w, campaign_id: body.campaign_id, cost_minutes: body.cost_minutes, ad_spend: body.ad_spend, recycle: body.recycle }) : api('/posts', 'POST', body);
+      var req = edit ? api('/posts/' + edit.id, 'POST', { content: texts[edit.network] !== undefined ? texts[edit.network] : texts[Object.keys(texts)[0]], link: body.link, media: { images: body.media.images, video: body.media.video, title: title, tiktok: ttOpts || undefined }, when: w, campaign_id: body.campaign_id, cost_minutes: body.cost_minutes, ad_spend: body.ad_spend, recycle: body.recycle }) : api('/posts', 'POST', body);
       req.then(function (r) {
         busy(btn, false);
         if (!r.ok) { msg($('.myias-save-msg', root), r.message, true); return; }
@@ -288,6 +365,7 @@
     // Modification d'une publication existante.
     if (edit) {
       var vars = {}; vars[edit.network] = { text: edit.text, title: (edit.media && edit.media.title) || '' };
+      tt.opts = (edit.media && edit.media.tiktok) || null;
       renderVariants(vars);
       $('#myias-link').value = edit.link || '';
       (edit.media.images || []).forEach(function (m) { state.images.push({ id: m, url: typeof m === 'number' ? '' : m }); });

@@ -73,7 +73,7 @@ final class Providers {
 			case 'x':
 				return $q( 'https://x.com/i/oauth2/authorize', array( 'response_type' => 'code', 'client_id' => $app['client_id'], 'redirect_uri' => $redirect, 'state' => $state, 'scope' => 'tweet.read tweet.write users.read media.write offline.access', 'code_challenge' => $challenge, 'code_challenge_method' => 'S256' ) );
 			case 'tiktok':
-				return $q( 'https://www.tiktok.com/v2/auth/authorize/', array( 'client_key' => $app['client_id'], 'redirect_uri' => $redirect, 'state' => $state, 'response_type' => 'code', 'scope' => 'user.info.basic,user.info.profile,user.info.stats,video.publish,video.upload' ) );
+				return $q( 'https://www.tiktok.com/v2/auth/authorize/', array( 'client_key' => $app['client_id'], 'redirect_uri' => $redirect, 'state' => $state, 'response_type' => 'code', 'scope' => 'user.info.basic,user.info.profile,user.info.stats,video.list,video.publish,video.upload' ) );
 		}
 		throw new RuntimeException( 'Réseau non pris en charge.' );
 	}

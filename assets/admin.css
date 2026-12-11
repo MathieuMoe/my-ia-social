@@ -223,3 +223,21 @@ ol.myias-ai-list>li.myias-ai{display:block;grid-template-columns:none}ol.myias-a
 @media (max-width:782px){.myias-hub-tabs{flex-wrap:nowrap;overflow-x:auto}.myias-hub-tabs a{white-space:nowrap}}
 .myias-hub-status a.is-bad{border-color:#fca5a5;background:#fef2f2}.myias-hub-status a.is-bad span{background:var(--bad)}.myias-hub-status a.is-todo span,.myias-hub-status a.is-ok span{min-width:18px;width:auto;padding:0 5px;border-radius:999px}
 .myias-hub-status a b{font-weight:700}.myias-hub-period{align-self:center;color:var(--mute);font-size:12px;margin-right:4px}
+
+/* Panneau TikTok (choix exigés par TikTok avant publication) */
+.myias-tt{margin:10px 0 4px;padding:12px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;display:grid;gap:8px;font-size:13px}
+.myias-tt label{display:block}
+.myias-tt select{display:block;margin-top:4px;min-width:240px}
+.myias-tt-who{display:flex;align-items:center;gap:8px;margin:0}
+.myias-tt-who img{width:28px;height:28px;border-radius:50%}
+.myias-tt-inter{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.myias-tt-inter .myias-check{display:inline-flex;gap:4px;align-items:center}
+.myias-tt .is-off{opacity:.5}
+.myias-tt-com{padding-left:22px;display:grid;gap:6px}
+.myias-tt-com[hidden]{display:none}
+.myias-tt-label{margin:0;color:#0f766e;font-weight:600}
+.myias-tt-consent{margin:0;color:#475569}
+.myias-tt-warn{margin:0}
+.myias-tt-warn:empty{display:none}
+.myias-tt .myias-check{align-items:flex-start!important;margin:0}
+.myias-tt .myias-check input{margin-top:2px}

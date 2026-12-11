@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.7.2
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,12 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 1.8.0 =
+* TikTok : nouveau panneau de publication dans le Studio, conforme aux règles de TikTok. Il affiche le compte TikTok utilisé et laisse choisir qui peut voir la publication (sans choix imposé), autoriser ou non les commentaires, le duo et le stitch (selon les réglages du compte), et déclarer un contenu commercial (« Votre marque » ou « Contenu de marque »), avec la mention d’accord sur la musique.
+* TikTok : MyIASocial vérifie le compte juste avant chaque publication (confidentialités permises, durée maximale des vidéos, limite quotidienne) et envoie les grosses vidéos par morceaux.
+* TikTok : lecture des statistiques des vidéos (autorisation video.list), après reconnexion du compte.
+* Correctif : le garde-fou bloquait les publications TikTok avec une vidéo mais sans image.
 
 = 1.7.2 =
 * Réseaux : MyIASocial vérifie que le service de connexion en un clic répond avant d’afficher les boutons « Connecter ». S’il est indisponible, un message clair remplace la page « Introuvable » et les réseaux à connexion directe (Bluesky, Mastodon, Telegram, Discord) restent utilisables ; les réseaux pas encore ouverts affichent « Bientôt disponible ».

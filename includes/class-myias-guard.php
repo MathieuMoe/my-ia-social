@@ -158,8 +158,8 @@ class MYIAS_Guard {
 		if ( $net && $net->limit && mb_strlen( $text ) > $net->limit ) {
 			$add( 'block', sprintf( 'Texte trop long pour %s : %d caractères sur %d%s.', $net->label, mb_strlen( $text ), $net->limit, $text !== $p['content'] ? ' (mention sanitaire comprise)' : '' ) );
 		}
-		if ( $net && 'image' === $net->needs && ! $imgs && ! ( $p['source_id'] && get_post_thumbnail_id( (int) $p['source_id'] ) ) ) {
-			$add( 'block', $net->label . ' exige une image.' );
+		if ( $net && 'image' === $net->needs && ! $imgs && empty( $p['media']['video'] ) && ! ( $p['source_id'] && get_post_thumbnail_id( (int) $p['source_id'] ) ) ) {
+			$add( 'block', $net->label . ' exige une image ou une vidéo.' );
 		}
 		if ( preg_match( '/\[(?:[A-ZÀ-Ü][A-ZÀ-Ü _]{2,}|à compléter|nom|prix|lien|date)\]|\bXXX+\b|lorem ipsum|\{\{|\{[a-z_]+\}/iu', (string) $p['content'] ) ) {
 			$add( 'block', 'Le texte contient un passage à compléter ([…], XXX, {…}).' );

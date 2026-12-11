@@ -1,5 +1,12 @@
 # Journal des versions — MyIASocial
 
+## 1.8.0 — 11 décembre 2026
+
+- **TikTok — panneau de publication conforme** (Studio) : compte utilisé (pseudo, avatar), choix obligatoire de la confidentialité parmi celles permises par TikTok (aucune valeur par défaut), cases Commentaires / Duo / Stitch (grisées si désactivées dans le compte ; Duo et Stitch seulement pour les vidéos), « Divulguer un contenu commercial » avec « Votre marque » / « Contenu de marque » (libellés « Contenu promotionnel » / « Partenariat rémunéré », privé interdit pour le contenu de marque), mention d’accord (musique, contenu de marque), avertissement de durée maximale.
+- **TikTok — publication** : `creator_info` interrogé avant chaque envoi (niveaux permis, interactions, durée maximale, limite quotidienne) ; options enregistrées avec la publication (`media.tiktok`) ; envoi des vidéos de plus de 64 Mo par morceaux de 10 Mo ; nouvelle route REST `GET /tiktok/creator`.
+- **Relais** : autorisation `video.list` demandée à TikTok (statistiques des vidéos) ; pages `privacy.html` et `terms.html`.
+- **Correctif** : le garde-fou exigeait une image même quand une vidéo était jointe (TikTok).
+
 ## 1.7.2 — 11 décembre 2026
 
 - **Réseaux** : vérification du service de connexion en un clic (`/social/status`) avant d’afficher « Connecter » ; message clair s’il ne répond pas (au lieu de la page « Introuvable »), « Bientôt disponible » pour les réseaux sans identifiants sur le relais, lien « Vérifier à nouveau ».

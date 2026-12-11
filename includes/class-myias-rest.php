@@ -46,10 +46,28 @@ class MYIAS_REST {
 			array( '/links', 'POST', 'link', $w ),
 			array( '/report', 'POST', 'report', $a ),
 			array( '/sync', 'POST', 'sync', $w ),
+			array( '/tiktok/creator', 'GET', 'tiktok_creator', $w ),
 		);
 		foreach ( $r as $x ) {
 			register_rest_route( self::NS, $x[0], array( 'methods' => $x[1], 'callback' => array( __CLASS__, $x[2] ), 'permission_callback' => $x[3] ) );
 		}
+	}
+
+	/** Panneau TikTok du Studio : pseudo, confidentialités permises et interactions du compte. */
+	public static function tiktok_creator( WP_REST_Request $q ) {
+		$net = MYIAS_Networks::get( 'tiktok' );
+		$acc = MYIAS_Accounts::ready( (int) $q['account'] );
+		if ( ! $net || ! method_exists( $net, 'creator_info' ) ) {
+			return self::out( new WP_Error( 'myias_network', 'TikTok indisponible.' ) );
+		}
+		if ( is_wp_error( $acc ) ) {
+			return self::out( $acc );
+		}
+		if ( 'tiktok' !== $acc['network'] ) {
+			return self::out( new WP_Error( 'myias_network', 'Ce compte n’est pas un compte TikTok.' ) );
+		}
+		$ci = $net->creator_info( $acc );
+		return self::out( is_wp_error( $ci ) ? $ci : array( 'creator' => $ci ) );
 	}
 
 	private static function out( $r ) {

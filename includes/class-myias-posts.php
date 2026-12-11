@@ -225,6 +225,10 @@ class MYIAS_Posts {
 		if ( ! empty( $m['video'] ) ) {
 			$out['video'] = is_numeric( $m['video'] ) ? (int) $m['video'] : esc_url_raw( (string) $m['video'] );
 		}
+		// Choix faits dans le panneau TikTok (confidentialité, interactions, contenu commercial).
+		if ( ! empty( $m['tiktok'] ) && class_exists( 'MYIAS_Net_Tiktok' ) ) {
+			$out['tiktok'] = MYIAS_Net_Tiktok::clean_options( $m['tiktok'] );
+		}
 		return $out;
 	}
 
@@ -455,6 +459,7 @@ class MYIAS_Posts {
 			'title'  => (string) ( $p['media']['title'] ?? '' ),
 			'alt'    => (string) ( $p['media']['alt'] ?? '' ),
 			'shop'   => 'product' === $p['source_type'],
+			'tiktok' => (array) ( $p['media']['tiktok'] ?? array() ),
 		);
 		if ( $net->needs && 'video' !== $net->needs && empty( $payload['images'] ) && $p['source_id'] ) {
 			$thumb = get_post_thumbnail_id( $p['source_id'] );

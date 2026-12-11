@@ -144,30 +144,116 @@ class MYIAS_Net_Tiktok extends MYIAS_Network {
 	public $measures = array( 'views', 'likes', 'comments', 'shares' );
 	public $clickable_links = false;
 
+	/** Libellés des niveaux de confidentialité TikTok. */
+	const PRIVACY = array(
+		'PUBLIC_TO_EVERYONE'    => 'Tout le monde',
+		'MUTUAL_FOLLOW_FRIENDS' => 'Amis (abonnés mutuels)',
+		'FOLLOWER_OF_CREATOR'   => 'Abonnés',
+		'SELF_ONLY'             => 'Moi uniquement (privé)',
+	);
+
+	/**
+	 * Informations du créateur, à demander avant chaque publication (règles TikTok) :
+	 * pseudo, niveaux de confidentialité permis, interactions désactivées, durée maximale.
+	 */
+	public function creator_info( array $account ) {
+		$r = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/creator_info/query/', array(), array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		$d = (array) ( $r['json']['data'] ?? array() );
+		$e = (string) ( $r['json']['error']['code'] ?? 'ok' );
+		if ( 'ok' !== $e ) {
+			return new WP_Error( 'spam_risk_too_many_posts' === $e || 'reached_active_user_cap' === $e ? 'myias_media' : 'myias_api', 'TikTok : ' . ( 'spam_risk_too_many_posts' === $e ? 'limite de publications du jour atteinte pour ce compte, réessayez plus tard.' : (string) ( $r['json']['error']['message'] ?? $e ) ) );
+		}
+		$opts = array_values( array_intersect( (array) ( $d['privacy_level_options'] ?? array() ), array_keys( self::PRIVACY ) ) );
+		return array(
+			'nickname' => (string) ( $d['creator_nickname'] ?? '' ),
+			'username' => (string) ( $d['creator_username'] ?? '' ),
+			'avatar'   => esc_url_raw( (string) ( $d['creator_avatar_url'] ?? '' ) ),
+			'privacy'  => array_map(
+				function ( $k ) {
+					return array( 'value' => $k, 'label' => self::PRIVACY[ $k ] );
+				},
+				$opts
+			),
+			'comment'  => empty( $d['comment_disabled'] ),
+			'duet'     => empty( $d['duet_disabled'] ),
+			'stitch'   => empty( $d['stitch_disabled'] ),
+			'max_sec'  => (int) ( $d['max_video_post_duration_sec'] ?? 0 ),
+		);
+	}
+
+	/** Options choisies par l'utilisateur dans le panneau TikTok, vérifiées avant l'envoi. */
+	public static function clean_options( $o ) {
+		$o = is_array( $o ) ? $o : array();
+		$p = strtoupper( sanitize_key( (string) ( $o['privacy'] ?? '' ) ) );
+		return array(
+			'privacy'   => isset( self::PRIVACY[ $p ] ) ? $p : '',
+			'comment'   => ! empty( $o['comment'] ),
+			'duet'      => ! empty( $o['duet'] ),
+			'stitch'    => ! empty( $o['stitch'] ),
+			'own_brand' => ! empty( $o['own_brand'] ),
+			'branded'   => ! empty( $o['branded'] ),
+		);
+	}
+
 	public function publish( array $account, array $post ) {
 		$auth = array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] );
+		$o    = self::clean_options( $post['tiktok'] ?? array() );
+		// TikTok exige un choix explicite de l'utilisateur : aucune valeur par défaut.
+		if ( ! $o['privacy'] ) {
+			return new WP_Error( 'myias_media', 'TikTok : choisissez qui peut voir la publication (panneau TikTok du Studio).' );
+		}
+		if ( $o['branded'] && 'SELF_ONLY' === $o['privacy'] ) {
+			return new WP_Error( 'myias_media', 'TikTok : un contenu de marque ne peut pas être privé.' );
+		}
+		$ci = $this->creator_info( $account );
+		if ( is_wp_error( $ci ) ) {
+			return $ci;
+		}
+		if ( ! in_array( $o['privacy'], wp_list_pluck( $ci['privacy'], 'value' ), true ) ) {
+			return new WP_Error( 'myias_media', 'TikTok : ce niveau de confidentialité n’est pas permis pour ce compte (application en test : « Moi uniquement » seulement).' );
+		}
 		$info = array(
-			'title'           => mb_substr( (string) ( $post['title'] ? $post['title'] : wp_strip_all_tags( $post['text'] ) ), 0, 90 ),
-			'description'     => $this->fit( (string) $post['text'] ),
-			'privacy_level'   => 'PUBLIC_TO_EVERYONE',
-			'disable_comment' => false,
-			'auto_add_music'  => true,
+			'title'                => mb_substr( (string) ( $post['title'] ? $post['title'] : wp_strip_all_tags( $post['text'] ) ), 0, 90 ),
+			'description'          => $this->fit( (string) $post['text'] ),
+			'privacy_level'        => $o['privacy'],
+			'disable_comment'      => ! ( $o['comment'] && $ci['comment'] ),
+			'auto_add_music'       => true,
+			'brand_content_toggle' => $o['branded'],
+			'brand_organic_toggle' => $o['own_brand'],
 		);
 		if ( ! empty( $post['video'] ) ) {
+			if ( $ci['max_sec'] && is_numeric( $post['video'] ) ) {
+				$meta = wp_get_attachment_metadata( (int) $post['video'] );
+				if ( ! empty( $meta['length'] ) && (int) $meta['length'] > $ci['max_sec'] ) {
+					return new WP_Error( 'myias_media', sprintf( 'TikTok : vidéo trop longue pour ce compte (%d s au plus).', $ci['max_sec'] ) );
+				}
+			}
 			$f = $this->media_file( $post['video'] );
 			if ( is_wp_error( $f ) ) {
 				return $f;
 			}
 			$size = strlen( $f['data'] );
 			unset( $info['description'], $info['auto_add_music'] );
-			$info['title'] = $this->fit( (string) $post['text'] );
-			$r             = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/video/init/', array( 'post_info' => $info, 'source_info' => array( 'source' => 'FILE_UPLOAD', 'video_size' => $size, 'chunk_size' => $size, 'total_chunk_count' => 1 ) ), $auth );
+			$info['title']          = $this->fit( (string) $post['text'] );
+			$info['disable_duet']   = ! ( $o['duet'] && $ci['duet'] );
+			$info['disable_stitch'] = ! ( $o['stitch'] && $ci['stitch'] );
+			// Envoi par morceaux de 10 Mo (TikTok : 5 à 64 Mo par morceau, le dernier peut être plus grand).
+			$chunk = $size <= 64 * MB_IN_BYTES ? $size : 10 * MB_IN_BYTES;
+			$count = max( 1, (int) floor( $size / $chunk ) );
+			$r     = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/video/init/', array( 'post_info' => $info, 'source_info' => array( 'source' => 'FILE_UPLOAD', 'video_size' => $size, 'chunk_size' => $chunk, 'total_chunk_count' => $count ) ), $auth );
 			if ( is_wp_error( $r ) ) {
 				return $r;
 			}
-			$put = $this->http( 'PUT', $r['json']['data']['upload_url'], $f['data'], array( 'Content-Type' => $f['type'], 'Content-Range' => 'bytes 0-' . ( $size - 1 ) . '/' . $size ), 600 );
-			if ( is_wp_error( $put ) ) {
-				return $put;
+			for ( $i = 0; $i < $count; $i++ ) {
+				$start = $i * $chunk;
+				$end   = $i === $count - 1 ? $size - 1 : $start + $chunk - 1;
+				$put   = $this->http( 'PUT', $r['json']['data']['upload_url'], substr( $f['data'], $start, $end - $start + 1 ), array( 'Content-Type' => $f['type'], 'Content-Range' => 'bytes ' . $start . '-' . $end . '/' . $size ), 600 );
+				if ( is_wp_error( $put ) ) {
+					return $put;
+				}
 			}
 		} else {
 			if ( empty( $post['images'] ) ) {
