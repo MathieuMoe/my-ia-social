@@ -876,6 +876,11 @@ class MYIAS_Admin {
 		if ( ! MYIAS_Plan::pro() ) {
 			echo '<div class="myias-notice">Formule gratuite : ' . (int) count( $accounts ) . ' / ' . (int) MYIAS_Plan::FREE_ACCOUNTS . ' comptes connectés. <a href="' . esc_url( self::url( 'license' ) ) . '">Pro</a> : comptes illimités.</div>';
 		}
+		// Le service de connexion en un clic répond-il ? Sinon, pas de bouton qui mène à une page d'erreur.
+		$st = MYIAS_Relay::status( isset( $_GET['myias_recheck'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! $st['ok'] ) {
+			echo '<div class="myias-notice is-warn"><b>Connexion en un clic indisponible pour le moment.</b> Le service de connexion (' . esc_html( wp_parse_url( MYIAS_Relay::server(), PHP_URL_HOST ) ) . ') ne répond pas (' . esc_html( $st['error'] ) . '). Bluesky, Mastodon, Telegram et Discord se connectent quand même, directement ci-dessous. <a href="' . esc_url( self::url( 'networks', array( 'myias_recheck' => 1 ) ) ) . '">Vérifier à nouveau</a></div>';
+		}
 		echo '<div class="myias-nets">';
 		foreach ( MYIAS_Networks::all() as $id => $n ) {
 			echo '<section class="myias-net" style="--net:' . esc_attr( $n->color ) . '"><header>' . MYIAS_Networks::badge( $id, 34 ) . '<div><h3>' . esc_html( $n->label ) . '</h3><small>' . esc_html( 'relay' === $n->connect ? 'Connexion sécurisée en un clic' : 'Connexion par identifiants (sans application à faire valider)' ) . '</small></div></header>'; // phpcs:ignore WordPress.Security.EscapeOutput
@@ -883,7 +888,8 @@ class MYIAS_Admin {
 				echo '<div class="myias-acc" data-id="' . (int) $a['id'] . '">' . ( $a['avatar'] ? '<img src="' . esc_url( $a['avatar'] ) . '" alt="">' : '<span class="myias-acc-av">' . esc_html( mb_substr( $a['name'], 0, 1 ) ) . '</span>' ) . '<div><b>' . esc_html( $a['name'] ) . '</b><small>' . esc_html( ( $a['followers'] >= 0 ? number_format_i18n( $a['followers'] ) . ' abonnés · ' : '' ) . ( 'ok' === $a['status'] ? 'connecté' : 'à reconnecter' ) ) . '</small></div><button type="button" class="button-link myias-disconnect">Déconnecter</button></div>';
 			}
 			if ( 'relay' === $n->connect ) {
-				echo '<p class="myias-muted">' . esc_html( self::network_help( $id ) ) . '</p><a class="button button-primary" href="' . esc_url( MYIAS_Relay::connect_url( $id ) ) . '">' . ( empty( $by[ $id ] ) ? 'Connecter' : 'Ajouter / reconnecter' ) . '</a>';
+				$avail = $st['ok'] && ! empty( $st['networks'][ $id ] );
+				echo '<p class="myias-muted">' . esc_html( self::network_help( $id ) ) . '</p>' . ( $avail ? '<a class="button button-primary" href="' . esc_url( MYIAS_Relay::connect_url( $id ) ) . '">' . ( empty( $by[ $id ] ) ? 'Connecter' : 'Ajouter / reconnecter' ) . '</a>' : '<button type="button" class="button" disabled>' . ( $st['ok'] ? 'Bientôt disponible' : 'Indisponible pour le moment' ) . '</button>' );
 			} else {
 				echo '<details' . ( empty( $by[ $id ] ) ? '' : '' ) . '><summary class="button">' . ( empty( $by[ $id ] ) ? 'Connecter' : 'Ajouter un compte' ) . '</summary><form class="myias-connect" data-network="' . esc_attr( $id ) . '">';
 				foreach ( $n->fields() as $k => $f ) {

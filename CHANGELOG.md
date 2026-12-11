@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 1.7.2 — 11 décembre 2026
+
+- **Réseaux** : vérification du service de connexion en un clic (`/social/status`) avant d’afficher « Connecter » ; message clair s’il ne répond pas (au lieu de la page « Introuvable »), « Bientôt disponible » pour les réseaux sans identifiants sur le relais, lien « Vérifier à nouveau ».
+
 ## 1.7.1 — 11 décembre 2026
 
 - **Correctif** : les onglets regroupés (Calendrier, Garde-fou, Validation client, Campagnes, Marque et ton, Langues, Boutique, Performance et ROI, Valeur client, Publicité…) affichaient « La page demandée n’existe pas ». Les pages restent désormais enregistrées auprès de WordPress et ne sont retirées que de l’affichage du menu.

@@ -34,8 +34,10 @@ return array(
 
 	// developers.facebook.com : une application « Entreprise » sert Facebook
 	// et Instagram (Facebook Login for Business).
-	'facebook'   => array( 'client_id' => '', 'client_secret' => '' ),
-	'instagram'  => array( 'client_id' => '', 'client_secret' => '' ), // souvent la même application que Facebook
+	// config_id : identifiant de la configuration créée dans
+	// Facebook Login for Business > Configurations (laisser vide pour « scope »).
+	'facebook'   => array( 'client_id' => '', 'client_secret' => '', 'config_id' => '' ),
+	'instagram'  => array( 'client_id' => '', 'client_secret' => '', 'config_id' => '' ), // même application que Facebook
 	'threads'    => array( 'client_id' => '', 'client_secret' => '' ), // cas d'usage « Threads API » de l'application Meta
 
 	// linkedin.com/developers : produits « Share on LinkedIn » + « Sign In with

@@ -46,7 +46,16 @@ final class Providers {
 				$scopes = 'facebook' === $network
 					? array_merge( $scopes, array( 'pages_manage_posts', 'read_insights', 'pages_read_user_content', 'pages_manage_engagement' ) )
 					: array_merge( $scopes, array( 'instagram_basic', 'instagram_content_publish', 'instagram_manage_insights', 'instagram_manage_comments' ) );
-				return $q( 'https://www.facebook.com/v21.0/dialog/oauth', array( 'client_id' => $app['client_id'], 'redirect_uri' => $redirect, 'state' => $state, 'response_type' => 'code', 'scope' => implode( ',', $scopes ) ) );
+				$args = array( 'client_id' => $app['client_id'], 'redirect_uri' => $redirect, 'state' => $state, 'response_type' => 'code' );
+				// Facebook Login for Business : une « configuration » (config_id)
+				// remplace la liste des autorisations ; sinon, scope classique.
+				if ( ! empty( $app['config_id'] ) ) {
+					$args['config_id']                     = $app['config_id'];
+					$args['override_default_response_type'] = 'true';
+				} else {
+					$args['scope'] = implode( ',', $scopes );
+				}
+				return $q( 'https://www.facebook.com/v21.0/dialog/oauth', $args );
 			case 'threads':
 				return $q( 'https://threads.net/oauth/authorize', array( 'client_id' => $app['client_id'], 'redirect_uri' => $redirect, 'state' => $state, 'response_type' => 'code', 'scope' => 'threads_basic,threads_content_publish,threads_manage_insights' ) );
 			case 'linkedin':

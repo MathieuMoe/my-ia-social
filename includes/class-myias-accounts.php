@@ -125,6 +125,27 @@ class MYIAS_Relay {
 		return untrailingslashit( esc_url_raw( $s ) );
 	}
 
+	/**
+	 * État du service de connexion : array(ok, networks: id => bool, error). Mis en cache 10 min (2 min en cas d'échec).
+	 */
+	public static function status( $fresh = false ) {
+		$k = 'myias_relay_status';
+		$c = $fresh ? false : get_transient( $k );
+		if ( is_array( $c ) ) {
+			return $c;
+		}
+		$r    = wp_remote_get( self::server() . '/social/status', array( 'timeout' => 8 ) );
+		$code = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
+		$j    = is_wp_error( $r ) ? null : json_decode( (string) wp_remote_retrieve_body( $r ), true );
+		if ( is_array( $j ) && ! empty( $j['ok'] ) && isset( $j['networks'] ) && is_array( $j['networks'] ) ) {
+			$out = array( 'ok' => true, 'networks' => array_map( 'boolval', $j['networks'] ), 'error' => '' );
+		} else {
+			$out = array( 'ok' => false, 'networks' => array(), 'error' => is_wp_error( $r ) ? $r->get_error_message() : ( 404 === $code ? 'service non installé, erreur 404' : 'réponse inattendue, HTTP ' . $code ) );
+		}
+		set_transient( $k, $out, $out['ok'] ? 10 * MINUTE_IN_SECONDS : 2 * MINUTE_IN_SECONDS );
+		return $out;
+	}
+
 	/** Adresse « Connecter » d'un réseau. */
 	public static function connect_url( $network ) {
 		$state = wp_generate_password( 24, false );
