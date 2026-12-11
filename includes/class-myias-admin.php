@@ -30,6 +30,8 @@ class MYIAS_Admin {
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 20 );
+		// Après le contrôle d'accès de WordPress, avant le dessin du menu.
+		add_action( 'admin_head', array( __CLASS__, 'hide_tabs_from_menu' ), 1 );
 		add_filter( 'submenu_file', function ( $file ) {
 			$root = isset( $_GET['page'] ) && 0 === strpos( sanitize_key( wp_unslash( $_GET['page'] ) ), 'myiasocial' ) ? self::hub_of( self::current() ) : null; // phpcs:ignore WordPress.Security.NonceVerification
 			return $root ? self::slug( $root ) : $file;
@@ -169,12 +171,28 @@ class MYIAS_Admin {
 			$label = isset( $hubs[ $slug ] ) ? $hubs[ $slug ][0] : $p[0];
 			add_submenu_page( 'myiasocial', $label . ' — MyIASocial', $label, $need, self::slug( $slug ), array( __CLASS__, 'render' ) );
 		}
-		// Les onglets d'un regroupement restent accessibles, mais n'encombrent pas le menu de WordPress.
+	}
+
+	/**
+	 * Les onglets d'un regroupement restent enregistrés (WordPress en a besoin pour autoriser l'accès à la page),
+	 * mais sont retirés de l'affichage du menu juste avant qu'il soit dessiné.
+	 */
+	public static function hide_tabs_from_menu() {
+		global $submenu;
+		if ( empty( $submenu['myiasocial'] ) || ! is_array( $submenu['myiasocial'] ) ) {
+			return;
+		}
+		$hide = array();
 		foreach ( self::hubs() as $root => $h ) {
 			foreach ( array_keys( $h[3] ) as $slug ) {
 				if ( $slug !== $root ) {
-					remove_submenu_page( 'myiasocial', self::slug( $slug ) );
+					$hide[] = self::slug( $slug );
 				}
+			}
+		}
+		foreach ( $submenu['myiasocial'] as $i => $item ) {
+			if ( isset( $item[2] ) && in_array( $item[2], $hide, true ) ) {
+				unset( $submenu['myiasocial'][ $i ] );
 			}
 		}
 	}

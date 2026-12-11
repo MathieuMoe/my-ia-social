@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 1.7.1 — 11 décembre 2026
+
+- **Correctif** : les onglets regroupés (Calendrier, Garde-fou, Validation client, Campagnes, Marque et ton, Langues, Boutique, Performance et ROI, Valeur client, Publicité…) affichaient « La page demandée n’existe pas ». Les pages restent désormais enregistrées auprès de WordPress et ne sont retirées que de l’affichage du menu.
+
 ## 1.7.0 — 11 décembre 2026
 
 - **Partie « Analyser » simplifiée** : 3 entrées au lieu de 6 — Résultats, Liens et publicité, Équipe.
