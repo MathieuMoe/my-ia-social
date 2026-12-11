@@ -143,6 +143,9 @@ class MYIAS_GEO {
 	/** Questions proposées par l'IA : ce que la clientèle demande vraiment à un assistant. */
 	public static function suggest() {
 		$facts = 'Mots-clés de recherche : ' . implode( ', ', class_exists( 'MYIAS_SEO' ) ? MYIAS_SEO::keywords() : array() ) . "\n";
+		if ( class_exists( 'MYIAS_Analytics' ) && ( $sq = MYIAS_Analytics::search_questions( 10 ) ) ) {
+			$facts .= 'Questions tapées sur Google qui mènent au site : ' . implode( ' · ', $sq ) . "\n";
+		}
 		$vq = MYIAS_Trends::visitor_questions( 60, 15 );
 		if ( $vq ) {
 			$facts .= 'Questions posées par les visiteurs du site à son assistant : ' . implode( ' · ', wp_list_pluck( $vq, 'q' ) ) . "\n";

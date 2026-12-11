@@ -176,7 +176,7 @@ class MYIAS_Relay {
 		$err   = isset( $_GET['error'] ) ? sanitize_text_field( wp_unslash( $_GET['error'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$saved = $state ? get_transient( 'myias_state_' . $state ) : false;
 		delete_transient( 'myias_state_' . $state );
-		$back = MYIAS_Admin::url( 'networks' );
+		$back = MYIAS_Admin::url( $saved && 'analytics' === ( $saved['network'] ?? '' ) ? 'analytics' : 'networks' );
 		if ( ! $saved || (int) $saved['user'] !== get_current_user_id() ) {
 			wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( 'Connexion expirée : recommencez.' ), $back ) );
 			exit;
@@ -188,6 +188,14 @@ class MYIAS_Relay {
 		$r = self::post( 'token', array( 'code' => $code, 'secret' => MYIAS_Settings::site_secret(), 'network' => $saved['network'] ) );
 		if ( is_wp_error( $r ) ) {
 			wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( $r->get_error_message() ), $back ) );
+			exit;
+		}
+		if ( 'analytics' === $saved['network'] ) {
+			$acc = (array) ( $r['accounts'][0] ?? array() );
+			if ( $acc ) {
+				MYIAS_Analytics::save( $acc );
+			}
+			wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( $acc ? 'Compte Google connecté.' : 'Aucune donnée Google trouvée.' ), MYIAS_Admin::url( 'analytics' ) ) );
 			exit;
 		}
 		$n    = 0;

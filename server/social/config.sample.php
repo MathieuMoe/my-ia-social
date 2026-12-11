@@ -48,6 +48,10 @@ return array(
 	// Google Business Profile (API à demander) et YouTube Data API v3.
 	'google'     => array( 'client_id' => '', 'client_secret' => '' ),
 	'youtube'    => array( 'client_id' => '', 'client_secret' => '' ),
+	// Google Analytics 4 + Search Console (lecture seule). Vide : reprend le client « google »
+	// et son adresse de retour /callback/google. API à activer : Google Analytics Data API,
+	// Google Analytics Admin API, Google Search Console API.
+	'analytics'  => array( 'client_id' => '', 'client_secret' => '' ),
 
 	'pinterest'  => array( 'client_id' => '', 'client_secret' => '' ),       // developers.pinterest.com
 	'x'          => array( 'client_id' => '', 'client_secret' => '' ),       // developer.x.com (OAuth 2.0, client confidentiel)

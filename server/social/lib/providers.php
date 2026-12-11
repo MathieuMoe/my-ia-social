@@ -21,7 +21,7 @@ final class Providers {
 
 	/** Réseaux pris en charge par le relais. */
 	public static function ids() {
-		return array( 'facebook', 'instagram', 'threads', 'linkedin', 'google', 'youtube', 'pinterest', 'x', 'tiktok' );
+		return array( 'facebook', 'instagram', 'threads', 'linkedin', 'google', 'youtube', 'pinterest', 'x', 'tiktok', 'analytics' );
 	}
 
 	/** Le réseau utilise PKCE (code_verifier). */
@@ -30,7 +30,7 @@ final class Providers {
 	}
 
 	public static function can_refresh( $network ) {
-		return in_array( $network, array( 'threads', 'linkedin', 'google', 'youtube', 'pinterest', 'x', 'tiktok' ), true );
+		return in_array( $network, array( 'threads', 'linkedin', 'google', 'youtube', 'pinterest', 'x', 'tiktok', 'analytics' ), true );
 	}
 
 	/* ================================================================ Autorisation */
@@ -66,7 +66,14 @@ final class Providers {
 				return $q( 'https://www.linkedin.com/oauth/v2/authorization', array( 'response_type' => 'code', 'client_id' => $app['client_id'], 'redirect_uri' => $redirect, 'state' => $state, 'scope' => implode( ' ', $scopes ) ) );
 			case 'google':
 			case 'youtube':
-				$scope = 'google' === $network ? 'https://www.googleapis.com/auth/business.manage' : 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
+			case 'analytics':
+				$scopes = array(
+					'google'    => 'https://www.googleapis.com/auth/business.manage',
+					'youtube'   => 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly',
+					// Lecture seule : statistiques Google Analytics 4 et Search Console.
+					'analytics' => 'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/webmasters.readonly',
+				);
+				$scope  = $scopes[ $network ];
 				return $q( self::GOOGLE, array( 'client_id' => $app['client_id'], 'redirect_uri' => $redirect, 'state' => $state, 'response_type' => 'code', 'scope' => $scope, 'access_type' => 'offline', 'prompt' => 'consent', 'include_granted_scopes' => 'true' ) );
 			case 'pinterest':
 				return $q( 'https://www.pinterest.com/oauth/', array( 'client_id' => $app['client_id'], 'redirect_uri' => $redirect, 'state' => $state, 'response_type' => 'code', 'scope' => 'boards:read,pins:read,pins:write,user_accounts:read' ) );
@@ -96,6 +103,7 @@ final class Providers {
 				return self::norm( Relay::api( 'POST', 'https://www.linkedin.com/oauth/v2/accessToken', array( 'grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $redirect, 'client_id' => $app['client_id'], 'client_secret' => $app['client_secret'] ) ) );
 			case 'google':
 			case 'youtube':
+			case 'analytics':
 				return self::norm( Relay::api( 'POST', self::GTOKEN, array( 'grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $redirect, 'client_id' => $app['client_id'], 'client_secret' => $app['client_secret'] ) ) );
 			case 'pinterest':
 				return self::norm( Relay::api( 'POST', 'https://api.pinterest.com/v5/oauth/token', array( 'grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $redirect ), array( Relay::basic( $app['client_id'], $app['client_secret'] ) ) ) );
@@ -179,6 +187,39 @@ final class Providers {
 					} while ( $next && count( $out ) < 500 );
 				}
 				return $out;
+			case 'analytics':
+				// Propriétés GA4 et sites Search Console accessibles ; une API non activée ne bloque pas l'autre.
+				$props = array();
+				$sites = array();
+				$errs  = array();
+				$next  = '';
+				do {
+					$r = Relay::http( 'GET', 'https://analyticsadmin.googleapis.com/v1beta/accountSummaries?' . http_build_query( array( 'pageSize' => 200, 'pageToken' => $next ) ), null, $bear );
+					if ( 200 !== $r['code'] ) {
+						$errs[] = 'Analytics : ' . Relay::api_error( $r );
+						break;
+					}
+					foreach ( (array) ( $r['json']['accountSummaries'] ?? array() ) as $a ) {
+						foreach ( (array) ( $a['propertySummaries'] ?? array() ) as $pr ) {
+							$props[] = array( 'id' => (string) $pr['property'], 'name' => (string) ( $pr['displayName'] ?? $pr['property'] ), 'account' => (string) ( $a['displayName'] ?? '' ) );
+						}
+					}
+					$next = (string) ( $r['json']['nextPageToken'] ?? '' );
+				} while ( $next && count( $props ) < 500 );
+				$r = Relay::http( 'GET', 'https://www.googleapis.com/webmasters/v3/sites', null, $bear );
+				if ( 200 === $r['code'] ) {
+					foreach ( (array) ( $r['json']['siteEntry'] ?? array() ) as $e ) {
+						if ( 'siteUnverifiedUser' !== ( $e['permissionLevel'] ?? '' ) ) {
+							$sites[] = array( 'url' => (string) $e['siteUrl'], 'level' => (string) ( $e['permissionLevel'] ?? '' ) );
+						}
+					}
+				} else {
+					$errs[] = 'Search Console : ' . Relay::api_error( $r );
+				}
+				if ( ! $props && ! $sites ) {
+					throw new RuntimeException( $errs ? implode( ' · ', $errs ) : 'Aucune propriété Google Analytics 4 ni aucun site Search Console sur ce compte Google.' );
+				}
+				return array( array( 'kind' => 'analytics', 'name' => 'Google Analytics et Search Console', 'remote_id' => 'google-data', 'avatar' => '', 'followers' => -1, 'tokens' => $tok, 'data' => array( 'properties' => $props, 'sites' => $sites, 'errors' => $errs ) ) );
 			case 'youtube':
 				$r = Relay::api( 'GET', 'https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true', null, $bear );
 				foreach ( (array) ( $r['items'] ?? array() ) as $c ) {
@@ -220,6 +261,7 @@ final class Providers {
 				return self::norm( Relay::api( 'POST', 'https://www.linkedin.com/oauth/v2/accessToken', array( 'grant_type' => 'refresh_token', 'refresh_token' => $rt, 'client_id' => $app['client_id'], 'client_secret' => $app['client_secret'] ) ) );
 			case 'google':
 			case 'youtube':
+			case 'analytics':
 				// Google ne renvoie pas de nouveau refresh_token : on garde l'actuel (fusion côté plugin).
 				return self::norm( Relay::api( 'POST', self::GTOKEN, array( 'grant_type' => 'refresh_token', 'refresh_token' => $rt, 'client_id' => $app['client_id'], 'client_secret' => $app['client_secret'] ) ) );
 			case 'pinterest':

@@ -181,9 +181,10 @@ class MYIAS_Agents {
 			$lines[] = $n . ' message(s) en attente de réponse.';
 		}
 		$text = implode( "\n", $lines );
+		$ga   = class_exists( 'MYIAS_Analytics' ) ? MYIAS_Analytics::brief() : '';
 		if ( MYIAS_AI::chain( true ) ) {
 			$ev = wp_list_pluck( MYIAS_Advisor::events( 14 ), 'label' );
-			$j  = MYIAS_Studio::ask_json( 'Tu es le responsable des réseaux sociaux de cette entreprise. ' . MYIAS_Studio::brand() . 'À partir du bilan, écris une analyse franche et courte, puis les 3 actions les plus utiles cette semaine, concrètes et réalisables. Format : {"analyse":"3 phrases au plus","actions":["…","…","…"]}', $text . ( $ev ? "\nTemps forts à venir : " . implode( ' ; ', $ev ) : '' ), false );
+			$j  = MYIAS_Studio::ask_json( 'Tu es le responsable des réseaux sociaux de cette entreprise. ' . MYIAS_Studio::brand() . 'À partir du bilan, écris une analyse franche et courte, puis les 3 actions les plus utiles cette semaine, concrètes et réalisables. Format : {"analyse":"3 phrases au plus","actions":["…","…","…"]}', $text . ( $ev ? "\nTemps forts à venir : " . implode( ' ; ', $ev ) : '' ) . ( $ga ? "\nDonnées Google du mois :\n" . $ga : '' ), false );
 			if ( ! is_wp_error( $j ) && ! empty( $j['analyse'] ) && is_string( $j['analyse'] ) ) {
 				$text .= "\n\nAnalyse : " . sanitize_text_field( $j['analyse'] );
 				foreach ( array_slice( array_filter( (array) ( $j['actions'] ?? array() ), 'is_string' ), 0, 3 ) as $i => $a ) {
@@ -254,7 +255,8 @@ class MYIAS_Agents {
 			}, $items ) ) : 'aucun' )
 			. ( $asked ? "\nQuestions posées par les visiteurs du site cette quinzaine (réponses utiles à publier) :\n" . implode( "\n", array_map( function ( $q ) {
 				return '- ' . $q['q'] . ' (' . $q['n'] . ' fois)';
-			}, $asked ) ) : '' );
+			}, $asked ) ) : '' )
+			. ( class_exists( 'MYIAS_Analytics' ) && ( $sq = MYIAS_Analytics::search_terms( 15 ) ) ? "\nCe que les gens tapent sur Google pour trouver le site : " . implode( ' ; ', $sq ) : '' );
 		$j      = MYIAS_Studio::ask_json(
 			'Tu es le responsable des réseaux sociaux de cette entreprise. ' . MYIAS_Studio::brand()
 			. 'Choisis au plus 3 sujets de publication vraiment utiles pour cette marque cette semaine. N’utilise une tendance que si le lien avec la marque est évident et de bon goût (jamais un drame, un fait divers, la politique ou un décès). Préfère un contenu du site quand il colle à un temps fort. '

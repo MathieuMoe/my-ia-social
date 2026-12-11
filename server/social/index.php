@@ -16,7 +16,7 @@
  *   GET  /status                                             → réseaux disponibles
  */
 
-define( 'MYIAS_RELAY', '1.0.0' );
+define( 'MYIAS_RELAY', '1.1.0' );
 
 require __DIR__ . '/lib/relay.php';
 require __DIR__ . '/lib/providers.php';
@@ -38,11 +38,20 @@ $verb  = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 /** Application configurée pour un réseau, ou null. */
 function myias_app( $network ) {
 	$a = Relay::cfg( $network );
+	// Google Analytics et Search Console : même client OAuth que Google, sauf réglage dédié.
+	if ( 'analytics' === $network && ( ! is_array( $a ) || empty( $a['client_id'] ) ) ) {
+		$a = Relay::cfg( 'google' );
+	}
 	return is_array( $a ) && ! empty( $a['client_id'] ) && ! empty( $a['client_secret'] ) ? $a : null;
 }
 
+/** Adresse de retour déclarée chez le réseau (Analytics réutilise celle de Google). */
+function myias_callback( $network ) {
+	return 'analytics' === $network ? 'google' : $network;
+}
+
 function myias_redirect_uri( $network ) {
-	return rtrim( (string) Relay::cfg( 'base_url' ), '/' ) . '/callback/' . $network;
+	return rtrim( (string) Relay::cfg( 'base_url' ), '/' ) . '/callback/' . myias_callback( $network );
 }
 
 /** Corps JSON d'une requête POST du plugin. */
@@ -114,10 +123,10 @@ try {
 
 		/* ---------------------------------------------------------------- Retour du réseau */
 		case (bool) preg_match( '#^callback/([a-z]+)$#', $route, $m ):
-			$network = $m[1];
 			$nonce   = (string) ( $_GET['state'] ?? '' );
 			$p       = '' !== $nonce ? Relay::take( 'pending', $nonce ) : null;
-			if ( ! $p || $p['network'] !== $network ) {
+			$network = $p ? (string) $p['network'] : '';
+			if ( ! $p || myias_callback( $network ) !== $m[1] ) {
 				Relay::page( 'Connexion expirée', 'Cette connexion a expiré ou a déjà été utilisée. Relancez-la depuis votre site.' );
 			}
 			$back = function ( array $args ) use ( $p ) {
@@ -140,6 +149,7 @@ try {
 					'instagram' => 'Aucun compte Instagram professionnel relié à une page Facebook n’a été trouvé.',
 					'google'    => 'Aucun établissement Google trouvé sur ce compte.',
 					'youtube'   => 'Aucune chaîne YouTube sur ce compte.',
+					'analytics' => 'Aucune propriété Google Analytics 4 ni aucun site Search Console sur ce compte.',
 				);
 				$back( array( 'error' => $hint[ $network ] ?? 'Aucun compte trouvé.' ) );
 			}

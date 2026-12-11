@@ -159,7 +159,7 @@ class MYIAS_Advisor {
 				$o .= '- ' . $a['title'] . ( ! empty( $a['result']['summary'] ) ? ' → ' . $a['result']['summary'] : ' (mesure en cours)' ) . "\n";
 			}
 		}
-		return $o;
+		return (string) apply_filters( 'myias_digest', $o );
 	}
 
 	/**

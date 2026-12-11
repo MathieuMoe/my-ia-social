@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.0.0
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,10 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 2.1.0 =
+* Nouveau (Pro) : Google Analytics et Search Console (Résultats → Site et Google). Un clic pour connecter son compte Google (lecture seule). Vous voyez ce que font vos visiteurs venus des réseaux (visites engagées, durée, événements clés, chiffre d’affaires, par réseau et par publication) comparés aux autres sources, ce que les gens tapent sur Google pour vous trouver, les recherches où vous êtes presque en tête (publication prête en un clic) et les questions posées.
+* L’IA s’en sert partout : analyse croisée réseaux × site × Google, conseiller, bilan du lundi, campagnes, idées de publications, mots-clés du SEO social (vraies recherches Google) et questions de la Visibilité IA.
 
 = 2.0.0 =
 * Nouveau (Pro) : Visibilité IA. Quand un client demande conseil à ChatGPT, Gemini ou Claude, votre entreprise est-elle citée ? Chaque semaine, MyIASocial pose aux IA configurées les questions de vos clients (proposées par l’IA d’après votre site, vos mots-clés et les questions posées à My IAssistant), note si vous êtes cité et à quel rang, qui est recommandé à votre place, et propose les publications, FAQ et pages à ajouter. Publication préparée en un clic. Résultats dans Résultats → Visibilité IA.

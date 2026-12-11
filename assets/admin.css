@@ -258,3 +258,4 @@ ol.myias-ai-list>li.myias-ai{display:block;grid-template-columns:none}ol.myias-a
 
 /* Visibilité IA */
 .myias-geo-actions{margin:0;padding:0;list-style:none}.myias-geo-actions li{padding:10px 0;border-bottom:1px solid #eee}.myias-geo-actions li:last-child{border:0}.myias-geo-actions p{margin:6px 0}.myias-geo-table details summary{cursor:pointer;color:#2271b1;font-size:12px}.myias-geo-table details p{white-space:normal;max-width:520px;font-size:12px}
+.myias-ga-bar form{margin-right:8px}.myias-ga-bar select{max-width:280px}.myias-ga-list,.myias-ga-actions,.myias-ga-chances{margin:6px 0 6px 18px}.myias-ga-chances{list-style:none;margin-left:0}.myias-ga-chances li{padding:6px 0;border-bottom:1px solid #eee}.myias-ga-actions li{margin:6px 0}.myias-h2{margin:22px 0 8px;font-size:16px}.myias-kpi em.is-up{color:#00a32a;font-style:normal}.myias-kpi em.is-down{color:#d63638;font-style:normal}.myias-danger{color:#b32d2e!important}

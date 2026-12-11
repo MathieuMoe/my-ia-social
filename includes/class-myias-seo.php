@@ -58,11 +58,10 @@ class MYIAS_SEO {
 			$titles[] = get_the_title( $p );
 		}
 		$facts .= $titles ? 'Pages et produits du site : ' . implode( ' · ', $titles ) . "\n" : '';
-		if ( class_exists( 'MYIA_Stats' ) && method_exists( 'MYIA_Stats', 'top_questions' ) ) {
-			$q      = (array) MYIA_Stats::top_questions( 10 );
-			$facts .= $q ? 'Questions fréquentes des visiteurs : ' . implode( ' · ', array_map( function ( $x ) {
-				return is_array( $x ) ? (string) ( $x['question'] ?? reset( $x ) ) : (string) $x;
-			}, $q ) ) . "\n" : '';
+		$vq = MYIAS_Trends::visitor_questions( 60, 10 );
+		$facts .= $vq ? 'Questions fréquentes des visiteurs : ' . implode( ' · ', wp_list_pluck( $vq, 'q' ) ) . "\n" : '';
+		if ( class_exists( 'MYIAS_Analytics' ) && ( $sq = MYIAS_Analytics::search_terms( 30 ) ) ) {
+			$facts .= 'Vraies recherches Google qui mènent au site (Search Console, à privilégier) : ' . implode( ' · ', $sq ) . "\n";
 		}
 		$j = MYIAS_Studio::ask_json(
 			'Tu es expert en SEO social (recherche TikTok, Instagram, YouTube, Pinterest, Google). ' . MYIAS_Studio::brand()

@@ -129,6 +129,7 @@ class MYIAS_Suggest {
 			. "\nCampagnes existantes : " . ( $old ? implode( ' ; ', array_map( function ( $c ) {
 				return $c['name'] . ' (' . $c['starts_on'] . ' → ' . $c['ends_on'] . ')';
 			}, $old ) ) : 'aucune' )
+			. ( class_exists( 'MYIAS_Analytics' ) && ( $ga = MYIAS_Analytics::brief() ) ? "\nDonnées Google (à exploiter : réseaux qui amènent des acheteurs, recherches à traiter) :\n" . $ga : '' )
 		);
 		if ( is_wp_error( $j ) ) {
 			return $j;

@@ -1,5 +1,13 @@
 # Journal des versions — MyIASocial
 
+## 2.1.0 — 11 décembre 2026
+
+- **Google Analytics 4 et Search Console** (Pro, `class-myias-analytics.php`) : réseau de relais `analytics` (portées `analytics.readonly` et `webmasters.readonly`, même client OAuth et même adresse de retour `/callback/google` que Google) ; propriétés GA4 (Admin API `accountSummaries`) et sites Search Console listés à la connexion, propriété et site du domaine choisis d’office ; jetons chiffrés (`myias_ga`), rafraîchis par le relais.
+- Données gardées dans `myias_ga_data`, actualisées chaque jour : GA4 `runReport` (totaux 30 j et 30 j précédents, canaux, sources sociales, publications via `sessionManualAdContent` = `utm_content`, pages d’arrivée ; `keyEvents` ou `conversions`), Search Console `searchAnalytics/query` (totaux, requêtes, pages, occasions en position 4 à 20, questions).
+- IA : `MYIAS_Analytics::brief()` ajouté au résumé du conseiller (filtre `myias_digest`), au bilan du lundi, aux campagnes, aux idées, au SEO social (`search_terms`) et à la Visibilité IA (`search_questions`) ; analyse croisée dédiée (`myias_ga_advice`).
+- Correctif : le SEO social lit les questions des visiteurs de My IAssistant par la même fonction que Tendances.
+- Relais 1.1.0.
+
 ## 2.0.0 — 11 décembre 2026
 
 - **Visibilité IA** (Pro, `class-myias-geo.php`) : réglages `geo_questions` (8 au plus), `geo_competitors`, `geo_aliases` ; questions proposées par l’IA (mots-clés SEO et questions des visiteurs de My IAssistant) ; mesure hebdomadaire (`myias_weekly`) ou à la demande : chaque question posée à 3 IA prêtes au plus (une par fournisseur) sans mention de la marque, réponse analysée (citée, rang, ton, concurrents, autres recommandés), la recherche du nom dans le texte primant sur l’analyse ; table `myias_geo` (200 jours) ; conseils `post` / `faq` / `page` avec « Préparer la publication » (Tendances) ; onglet Résultats → Visibilité IA.
