@@ -157,7 +157,8 @@ class MYIAS_Net_Tiktok extends MYIAS_Network {
 	 * pseudo, niveaux de confidentialité permis, interactions désactivées, durée maximale.
 	 */
 	public function creator_info( array $account ) {
-		$r = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/creator_info/query/', array(), array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
+		// Corps vide : TikTok attend un objet JSON « {} » (un tableau vide « [] » est refusé).
+		$r = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/creator_info/query/', '{}', array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'], 'Content-Type' => 'application/json; charset=UTF-8' ) );
 		if ( is_wp_error( $r ) ) {
 			return $r;
 		}

@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.6.1 — 13 décembre 2026
+
+- **TikTok** : `creator_info/query` envoyait un corps `[]` (tableau JSON vide), refusé par TikTok (« The request parameter type is incorrect ») ; le corps est maintenant `{}` avec `Content-Type: application/json; charset=UTF-8`.
+
 ## 2.6.0 — 13 décembre 2026
 
 - **TikTok — envoi en brouillon** (portée `video.upload`) : panneau TikTok du Studio avec le choix « Publier directement » / « Envoyer dans mes brouillons TikTok » (option `tiktok.mode` = `direct` | `draft`, valeur par défaut `direct`). En brouillon : vidéo par `POST /v2/post/publish/inbox/video/init/` (FILE_UPLOAD par morceaux), photos par `content/init` avec `post_mode` = `MEDIA_UPLOAD` ; ni confidentialité, ni interactions, ni divulgation commerciale demandées (le créateur les règle dans l’application) ; statut `SEND_TO_USER_INBOX` attendu, identifiant `draft:{publish_id}` (pas de statistiques). La publication directe garde toutes les règles TikTok (choix explicite de la confidentialité, interactions, contenu commercial, consentement).
