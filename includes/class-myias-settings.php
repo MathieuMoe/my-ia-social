@@ -44,6 +44,7 @@ class MYIAS_Settings {
 			'link_base'          => 'go',
 			'attribution_days'   => 30,
 			'hourly_rate'        => 35,
+			'youtube_privacy'    => 'public',
 			'report_email'       => '',
 			'report_weekly'      => 1,
 			'slots'              => array(),

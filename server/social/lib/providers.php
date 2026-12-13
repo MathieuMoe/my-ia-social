@@ -221,7 +221,15 @@ final class Providers {
 				}
 				return array( array( 'kind' => 'analytics', 'name' => 'Google Analytics et Search Console', 'remote_id' => 'google-data', 'avatar' => '', 'followers' => -1, 'tokens' => $tok, 'data' => array( 'properties' => $props, 'sites' => $sites, 'errors' => $errs ) ) );
 			case 'youtube':
-				$r = Relay::api( 'GET', 'https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true', null, $bear );
+				$h = Relay::http( 'GET', 'https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true', null, $bear );
+				$why = (string) ( $h['json']['error']['errors'][0]['reason'] ?? '' );
+				if ( 'youtubeSignupRequired' === $why || ( 401 === $h['code'] && 'Unauthorized' === ( $h['json']['error']['message'] ?? '' ) ) ) {
+					throw new RuntimeException( 'Ce compte Google (ou ce compte de marque) n’a pas de chaîne YouTube. Créez la chaîne sur youtube.com avec ce compte, ou choisissez le compte qui possède votre chaîne, puis reconnectez-vous.' );
+				}
+				if ( $h['code'] < 200 || $h['code'] >= 300 || ! is_array( $h['json'] ) ) {
+					throw new RuntimeException( Relay::api_error( $h ) );
+				}
+				$r = $h['json'];
 				foreach ( (array) ( $r['items'] ?? array() ) as $c ) {
 					$out[] = array( 'kind' => 'channel', 'name' => (string) ( $c['snippet']['title'] ?? 'YouTube' ), 'remote_id' => (string) $c['id'], 'avatar' => (string) ( $c['snippet']['thumbnails']['default']['url'] ?? '' ), 'followers' => (int) ( $c['statistics']['subscriberCount'] ?? -1 ), 'tokens' => $tok, 'data' => array() );
 				}

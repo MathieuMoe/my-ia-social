@@ -158,6 +158,12 @@ class MYIAS_Net_Youtube extends MYIAS_Network {
 	public $style    = 'Titre de 60 caractères au plus en première ligne, puis description avec mots-clés naturels, lien vers le site au début, 3 mots-clés (#) à la fin.';
 	public $measures = array( 'views', 'likes', 'comments' );
 
+	/** Visibilité de la vidéo : réglage « Publication et suivi » (public, non répertoriée ou privée). */
+	public static function privacy( array $post = array() ) {
+		$p = (string) ( $post['youtube_privacy'] ?? MYIAS_Settings::get( 'youtube_privacy', 'public' ) );
+		return in_array( $p, array( 'public', 'unlisted', 'private' ), true ) ? $p : 'public';
+	}
+
 	public function publish( array $account, array $post ) {
 		if ( empty( $post['video'] ) ) {
 			return new WP_Error( 'myias_media', 'YouTube : une vidéo est obligatoire (ajoutez-la depuis la médiathèque).' );
@@ -175,7 +181,7 @@ class MYIAS_Net_Youtube extends MYIAS_Network {
 			'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
 			array(
 				'snippet' => array( 'title' => mb_substr( $title, 0, 100 ), 'description' => $desc, 'categoryId' => '22' ),
-				'status'  => array( 'privacyStatus' => 'public', 'selfDeclaredMadeForKids' => false, 'containsSyntheticMedia' => ! empty( $post['ai_media'] ) ),
+				'status'  => array( 'privacyStatus' => self::privacy( $post ), 'selfDeclaredMadeForKids' => false, 'containsSyntheticMedia' => ! empty( $post['ai_media'] ) ),
 			),
 			$auth + array( 'X-Upload-Content-Type' => $f['type'], 'X-Upload-Content-Length' => (string) strlen( $f['data'] ) )
 		);

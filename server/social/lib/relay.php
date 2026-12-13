@@ -213,7 +213,8 @@ final class Relay {
 		if ( ! $m && ! empty( $j['detail'] ) ) {
 			$m = $j['detail'];
 		}
-		return 'Réponse du réseau (HTTP ' . $r['code'] . ')' . ( $m ? ' : ' . ( is_string( $m ) ? $m : json_encode( $m ) ) : '' );
+		$code = is_string( $j['error'] ?? null ) && $j['error'] !== $m ? ' ' . $j['error'] : '';
+		return 'Réponse du réseau (HTTP ' . $r['code'] . $code . ')' . ( $m ? ' : ' . ( is_string( $m ) ? $m : json_encode( $m ) ) : '' );
 	}
 
 	public static function basic( $id, $secret ) {

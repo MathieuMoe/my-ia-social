@@ -1,5 +1,12 @@
 # Journal des versions — MyIASocial
 
+## 2.3.0 — 11 décembre 2026
+
+- **YouTube** : réglage `youtube_privacy` (public, unlisted, private ; défaut public), utilisé par `MYIAS_Net_YouTube::privacy()` à l’envoi.
+- **Messages clairs** : `MYIAS_Help::friendly( $msg, $network, 'connect' )` au retour de connexion ; un 401 / `invalid_client` / `unauthorized_client` y est présenté comme un refus de l’application (configuration du relais), plus comme une connexion expirée.
+- **Relais 1.2.0** : `Relay::api_error()` ajoute le code d’erreur OAuth (`HTTP 401 invalid_client`) ; le retour de connexion préfixe l’étape en échec (`[échange du jeton]` ou `[lecture des comptes]`) ; route `/diag` désactivée sauf `'diag' => true` dans `config.php`.
+- **Relais 1.2.1** : un compte Google ou un compte de marque sans chaîne YouTube (`youtubeSignupRequired`, 401 « Unauthorized ») reçoit un message clair au lieu d’une erreur 401.
+
 ## 2.2.0 — 11 décembre 2026
 
 - **Assistant de démarrage** (`class-myias-wizard.php`, page `start`) : étapes IA (clé enregistrée chiffrée et testée par un appel), marque (`analyze_site`, champs vides seulement, réseaux conseillés gardés dans `myias_wizard_networks`), réseaux (`MYIAS_Relay::connect_url( $network, 'start' )` : retour dans l’assistant), comptes (état, reconnexion), première publication (`MYIAS_Trends::prepare` → brouillons). Ouverture automatique une fois après activation (`myias_wizard_redirect`), sauf activation groupée ou comptes déjà connectés ; « Terminer » (`myias_wizard_done`) le range dans Configurer. Lien depuis la carte « Mise en route » du tableau de bord.

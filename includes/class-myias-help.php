@@ -21,9 +21,13 @@ class MYIAS_Help {
 	 *
 	 * @return array|null array( kind, text )
 	 */
-	public static function explain( $msg, $network = '' ) {
+	public static function explain( $msg, $network = '', $context = '' ) {
 		$m    = (string) $msg;
 		$net  = self::label( $network );
+		// Pendant une connexion, un refus de l'application elle-même (identifiants du service de connexion) n'est pas une connexion expirée.
+		if ( 'connect' === $context && preg_match( '/invalid_client|unauthorized_client|HTTP 401|Unauthorized/i', $m ) ) {
+			return array( 'kind' => 'relay', 'text' => $net . ' a refusé l’application MyIASocial elle-même (réglage du service de connexion). Votre compte n’est pas en cause : MAM-COM doit vérifier la configuration. Réessayez plus tard ; si vous avez choisi un compte de marque YouTube, essayez aussi avec votre compte personnel.' );
+		}
 		$meta = in_array( $network, array( 'facebook', 'instagram', 'threads', '' ), true );
 		$goog = in_array( $network, array( 'google', 'youtube', 'analytics' ), true );
 		$rules = array(
@@ -61,9 +65,9 @@ class MYIAS_Help {
 	}
 
 	/** Message clair suivi du détail technique (pour le support). */
-	public static function friendly( $msg, $network = '' ) {
+	public static function friendly( $msg, $network = '', $context = '' ) {
 		$msg = trim( (string) $msg );
-		$x   = self::explain( $msg, $network );
+		$x   = self::explain( $msg, $network, $context );
 		if ( ! $x ) {
 			return $msg;
 		}

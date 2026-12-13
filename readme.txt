@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 2.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,10 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 2.3.0 =
+* YouTube : choix de la visibilité des vidéos (publique, non répertoriée ou privée) dans Réglages → Publication et suivi.
+* Connexion : quand un réseau refuse l’application elle-même, le message l’explique clairement au lieu d’annoncer une connexion expirée ; le relais indique à quelle étape la connexion a échoué.
 
 = 2.2.0 =
 * Nouveau : assistant « Bien démarrer ». Il s’ouvre à la première activation et enchaîne cinq étapes sur une seule page : connecter une IA gratuite (clé testée aussitôt), présenter sa marque (remplie par l’IA d’après le site, avec les réseaux conseillés), connecter ses réseaux en un clic (retour direct dans l’assistant), vérifier ses pages et comptes, et préparer sa première publication pour tous ses réseaux.

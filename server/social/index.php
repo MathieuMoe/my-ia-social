@@ -16,7 +16,7 @@
  *   GET  /status                                             → réseaux disponibles
  */
 
-define( 'MYIAS_RELAY', '1.1.0' );
+define( 'MYIAS_RELAY', '1.2.1' );
 
 require __DIR__ . '/lib/relay.php';
 require __DIR__ . '/lib/providers.php';
@@ -75,6 +75,36 @@ try {
 				$on[ $n ] = null !== myias_app( $n );
 			}
 			Relay::json( array( 'ok' => true, 'version' => MYIAS_RELAY, 'networks' => $on ) );
+			break;
+
+		/* ---------------------------------------------------------------- Diagnostic Google */
+		// Vérifie que les identifiants Google du relais sont acceptés par Google, sans rien révéler :
+		// « invalid_grant » = identifiants corrects (seul le code de test est faux), « invalid_client » = mauvais secret.
+		case 'diag' === $route:
+			// Désactivé sauf si config.php contient 'diag' => true (à remettre à false après usage).
+			if ( true !== Relay::cfg( 'diag', false ) ) {
+				Relay::fail( 'Point d’entrée inconnu.', 404 );
+			}
+			Relay::throttle( 'diag' );
+			$out = array();
+			foreach ( array( 'google', 'youtube', 'analytics' ) as $n ) {
+				$app = myias_app( $n );
+				if ( ! $app ) {
+					$out[ $n ] = 'non configuré';
+					continue;
+				}
+				$r         = Relay::http( 'POST', Providers::GTOKEN, array( 'grant_type' => 'authorization_code', 'code' => 'diagnostic', 'redirect_uri' => myias_redirect_uri( $n ), 'client_id' => $app['client_id'], 'client_secret' => $app['client_secret'] ) );
+				$err       = is_array( $r['json'] ) ? (string) ( $r['json']['error'] ?? '' ) : '';
+				$out[ $n ] = array(
+					'verdict'      => 'invalid_grant' === $err ? 'identifiants acceptés par Google' : ( 'invalid_client' === $err ? 'SECRET OU ID REFUSÉ par Google' : 'réponse inattendue' ),
+					'google'       => $r['code'] . ' ' . $err,
+					'id_length'    => strlen( (string) $app['client_id'] ),
+					'secret_length'=> strlen( (string) $app['client_secret'] ),
+					'secret_end'   => substr( (string) $app['client_secret'], -4 ),
+					'spaces'       => (bool) preg_match( '/\s/', $app['client_id'] . $app['client_secret'] ),
+				);
+			}
+			Relay::json( array( 'ok' => true, 'diag' => $out, 'php' => PHP_VERSION, 'config_mtime' => gmdate( 'c', (int) filemtime( $cfg_file ) ) ) );
 			break;
 
 		/* ---------------------------------------------------------------- Départ */
@@ -137,11 +167,13 @@ try {
 				$back( array( 'error' => 'Connexion annulée' . ( $why ? ' (' . substr( $why, 0, 160 ) . ')' : '' ) . '.' ) );
 			}
 			$app = myias_app( $network );
+			$step = 'échange du jeton';
 			try {
 				$tokens   = Providers::exchange( $network, $app, (string) $_GET['code'], myias_redirect_uri( $network ), (string) $p['verifier'] );
+				$step     = 'lecture des comptes';
 				$accounts = Providers::accounts( $network, $app, $tokens );
 			} catch ( RuntimeException $e ) {
-				$back( array( 'error' => mb_substr( $e->getMessage(), 0, 300 ) ) );
+				$back( array( 'error' => mb_substr( '[' . $step . '] ' . $e->getMessage(), 0, 300 ) ) );
 			}
 			if ( ! $accounts ) {
 				$hint = array(

@@ -57,6 +57,9 @@ return array(
 	'x'          => array( 'client_id' => '', 'client_secret' => '' ),       // developer.x.com (OAuth 2.0, client confidentiel)
 	'tiktok'     => array( 'client_id' => '', 'client_secret' => '' ),       // developers.tiktok.com (client_key / client_secret)
 
+	// Diagnostic des identifiants Google (/social/diag). Laisser à false en temps normal.
+	'diag'       => false,
+
 	// Tests uniquement : réécrit les adresses des réseaux vers un faux serveur.
 	// Laisser vide en production.
 	'rewrite'    => array(),

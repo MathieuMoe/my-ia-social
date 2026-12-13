@@ -263,7 +263,7 @@ class MYIAS_Admin {
 		if ( isset( $_GET['myias_msg'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			echo '<div class="myias-notice">' . esc_html( sanitize_text_field( wp_unslash( $_GET['myias_msg'] ) ) ) . '</div>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
-		if ( ! MYIAS_AI::chain( true ) && ! in_array( $page, array( 'settings', 'license', 'networks' ), true ) ) {
+		if ( ! MYIAS_AI::chain( true ) && ! in_array( $page, array( 'settings', 'license', 'networks', 'start' ), true ) ) {
 			echo '<div class="myias-notice is-warn">Aucune IA connectée : ajoutez une clé gratuite (Google Gemini ou Groq) dans <a href="' . esc_url( self::url( 'settings' ) ) . '#ai">Réglages → IA</a> pour que MyIASocial rédige et conseille.</div>';
 		}
 		do_action( 'myias_notices', $page );
@@ -1028,6 +1028,12 @@ class MYIAS_Admin {
 		echo '<section class="myias-card" id="tracking"><h3>Suivi des clics et des ventes</h3>';
 		echo '<label class="myias-check"><input type="checkbox" name="track_links" value="1"' . checked( $s['track_links'], 1, false ) . '> Remplacer les liens publiés par des liens suivis du site (recommandé)</label>';
 		echo '<div class="myias-row2"><label>Adresse des liens courts<input type="text" name="link_base" value="' . esc_attr( (string) $s['link_base'] ) . '"><small>' . esc_html( home_url( '/' . MYIAS_Links::base() . '/abc123' ) ) . '</small></label><label>Durée d’attribution (jours)<input type="number" name="attribution_days" min="1" max="90" value="' . (int) $s['attribution_days'] . '"></label><label>Votre taux horaire (calcul du coût)<input type="number" name="hourly_rate" min="0" step="0.5" value="' . esc_attr( (string) $s['hourly_rate'] ) . '"></label></div>';
+		$yp = (string) ( $s['youtube_privacy'] ?? 'public' );
+		echo '<div class="myias-row2"><label>Visibilité des vidéos YouTube<select name="youtube_privacy">';
+		foreach ( array( 'public' => 'Publique', 'unlisted' => 'Non répertoriée (visible avec le lien)', 'private' => 'Privée (vous seul)' ) as $k => $l ) {
+			echo '<option value="' . esc_attr( $k ) . '"' . selected( $yp, $k, false ) . '>' . esc_html( $l ) . '</option>';
+		}
+		echo '</select></label></div>';
 		echo '<small class="myias-muted">Aucune adresse IP n’est stockée ; le cookie de suivi est propre à votre site (mentionnez-le dans votre politique de confidentialité). Commandes WooCommerce et formulaires (Contact Form 7, WPForms, Gravity Forms, Elementor, Fluent Forms) sont détectés automatiquement.</small></section>';
 
 		// Rapports.
@@ -1091,6 +1097,7 @@ class MYIAS_Admin {
 		$v['attribution_days'] = isset( $_POST['attribution_days'] ) ? min( 90, max( 1, (int) $_POST['attribution_days'] ) ) : 30;
 		$v['hourly_rate']      = isset( $_POST['hourly_rate'] ) ? max( 0, (float) $_POST['hourly_rate'] ) : 35;
 		$v['report_email']     = isset( $_POST['report_email'] ) ? sanitize_email( wp_unslash( $_POST['report_email'] ) ) : '';
+		$v['youtube_privacy']  = isset( $_POST['youtube_privacy'] ) && in_array( $_POST['youtube_privacy'], array( 'public', 'unlisted', 'private' ), true ) ? sanitize_key( wp_unslash( $_POST['youtube_privacy'] ) ) : 'public';
 		// Créneaux : « lun 12, mer 18 ».
 		$map   = array( 'lun' => 1, 'mar' => 2, 'mer' => 3, 'jeu' => 4, 'ven' => 5, 'sam' => 6, 'dim' => 7 );
 		$slots = array();
