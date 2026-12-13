@@ -959,6 +959,7 @@ class MYIAS_Admin {
 		$all   = MYIAS_AI::providers();
 		$ids   = array_merge( array_values( array_intersect( $chain, array_keys( $all ) ) ), array_values( array_diff( array_keys( $all ), $chain ) ) );
 		echo '<section class="myias-card" id="ai"><h3>Intelligence artificielle</h3>';
+		MYIAS_Keyring::render();
 		echo '<div class="myias-ai-mode"><label class="myias-choice' . ( 'chain' === $mode ? ' is-on' : '' ) . '"><input type="radio" name="ai_mode" value="chain"' . checked( $mode, 'chain', false ) . '><b>Plusieurs IA, dans l’ordre</b><small>Si la première atteint son quota ou ne répond pas, la suivante prend le relais. Recommandé avec les offres gratuites.</small></label><label class="myias-choice' . ( 'single' === $mode ? ' is-on' : '' ) . '"><input type="radio" name="ai_mode" value="single"' . checked( $mode, 'single', false ) . '><b>Une seule IA</b><small>Toujours la même : réponses plus régulières, mais rien ne prend le relais en cas de quota atteint.</small></label></div>';
 		echo '<p class="myias-muted myias-ai-help">' . ( 'single' === $mode ? 'Choisissez l’IA à utiliser.' : 'Cochez les IA à utiliser et rangez-les avec les flèches : la première est utilisée en priorité.' ) . ' Google Gemini et Groq ont une offre gratuite suffisante pour commencer.</p><ol class="myias-ai-list" data-mode="' . esc_attr( $mode ) . '">';
 		foreach ( $ids as $id ) {

@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.4.0 — 13 décembre 2026
+
+- **Clés d’IA partagées** (`MYIAS_Keyring`) : protocole commun aux extensions MAM-COM — filtre `mamcom_ai_keyring` (chaque extension expose ses clés déchiffrées en mémoire, administrateurs seulement) et action `mamcom_ai_keyring_set` (l’extension cible enregistre avec son propre chiffrement et ajoute le fournisseur à sa liste d’IA). Encadré dans la section IA : tableau masqué (4 derniers caractères, identique / différente / absente), importer les manquantes, tout importer, copier vers les autres, copier et remplacer (requête AJAX `mamcom_keyring_{slug}`, nonce, `manage_options`). Identifiants communs : gemini, groq, anthropic, openai, mistral, openrouter, custom (adresse et modèle copiés pour custom).
+
 ## 2.3.0 — 11 décembre 2026
 
 - **YouTube** : réglage `youtube_privacy` (public, unlisted, private ; défaut public), utilisé par `MYIAS_Net_YouTube::privacy()` à l’envoi.

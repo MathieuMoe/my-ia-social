@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,9 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 2.4.0 =
+* Clés d’IA partagées entre les extensions MAM-COM (MyIAssistant, MyIADoctor, MyIASocial, MyIAEcolo) installées sur le même site : dans la section IA des réglages, un encadré montre les clés de chaque extension (masquées) et permet d’importer les clés manquantes ou de copier les siennes vers les autres, en un clic. Les clés restent chiffrées par chaque extension.
 
 = 2.3.0 =
 * YouTube : choix de la visibilité des vidéos (publique, non répertoriée ou privée) dans Réglages → Publication et suivi.
