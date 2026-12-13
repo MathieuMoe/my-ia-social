@@ -189,6 +189,7 @@ class MYIAS_Net_Tiktok extends MYIAS_Network {
 		$o = is_array( $o ) ? $o : array();
 		$p = strtoupper( sanitize_key( (string) ( $o['privacy'] ?? '' ) ) );
 		return array(
+			'mode'      => 'draft' === ( $o['mode'] ?? '' ) ? 'draft' : 'direct',
 			'privacy'   => isset( self::PRIVACY[ $p ] ) ? $p : '',
 			'comment'   => ! empty( $o['comment'] ),
 			'duet'      => ! empty( $o['duet'] ),
@@ -201,6 +202,9 @@ class MYIAS_Net_Tiktok extends MYIAS_Network {
 	public function publish( array $account, array $post ) {
 		$auth = array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] );
 		$o    = self::clean_options( $post['tiktok'] ?? array() );
+		if ( 'draft' === $o['mode'] ) {
+			return $this->send_draft( $account, $post );
+		}
 		// TikTok exige un choix explicite de l'utilisateur : aucune valeur par défaut.
 		if ( ! $o['privacy'] ) {
 			return new WP_Error( 'myias_media', 'TikTok : choisissez qui peut voir la publication (panneau TikTok du Studio).' );
@@ -290,8 +294,66 @@ class MYIAS_Net_Tiktok extends MYIAS_Network {
 		return array( 'remote_id' => 'publish:' . $pid, 'url' => '' );
 	}
 
+	/**
+	 * Envoi dans les brouillons TikTok du créateur (portée video.upload) : TikTok lui envoie une
+	 * notification, il choisit musique, confidentialité et options dans l'application puis publie.
+	 */
+	private function send_draft( array $account, array $post ) {
+		$auth = array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] );
+		if ( ! empty( $post['video'] ) ) {
+			$f = $this->media_file( $post['video'] );
+			if ( is_wp_error( $f ) ) {
+				return $f;
+			}
+			$size  = strlen( $f['data'] );
+			$chunk = $size <= 64 * MB_IN_BYTES ? $size : 10 * MB_IN_BYTES;
+			$count = max( 1, (int) floor( $size / $chunk ) );
+			$r     = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/', array( 'source_info' => array( 'source' => 'FILE_UPLOAD', 'video_size' => $size, 'chunk_size' => $chunk, 'total_chunk_count' => $count ) ), $auth );
+			if ( is_wp_error( $r ) ) {
+				return $r;
+			}
+			for ( $i = 0; $i < $count; $i++ ) {
+				$start = $i * $chunk;
+				$end   = $i === $count - 1 ? $size - 1 : $start + $chunk - 1;
+				$put   = $this->http( 'PUT', $r['json']['data']['upload_url'], substr( $f['data'], $start, $end - $start + 1 ), array( 'Content-Type' => $f['type'], 'Content-Range' => 'bytes ' . $start . '-' . $end . '/' . $size ), 600 );
+				if ( is_wp_error( $put ) ) {
+					return $put;
+				}
+			}
+		} else {
+			if ( empty( $post['images'] ) ) {
+				return new WP_Error( 'myias_media', 'TikTok : une image ou une vidéo est obligatoire.' );
+			}
+			$urls = array_map( array( 'MYIAS_Relay', 'media_proxy' ), array_map( array( $this, 'media_url' ), array_slice( $post['images'], 0, 35 ) ) );
+			$info = array(
+				'title'       => mb_substr( (string) ( $post['title'] ? $post['title'] : wp_strip_all_tags( $post['text'] ) ), 0, 90 ),
+				'description' => $this->fit( (string) $post['text'] ),
+			);
+			$r    = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/content/init/', array( 'post_info' => $info, 'source_info' => array( 'source' => 'PULL_FROM_URL', 'photo_images' => $urls, 'photo_cover_index' => 0 ), 'post_mode' => 'MEDIA_UPLOAD', 'media_type' => 'PHOTO' ), $auth );
+			if ( is_wp_error( $r ) ) {
+				return $r;
+			}
+		}
+		$pid = (string) ( $r['json']['data']['publish_id'] ?? '' );
+		for ( $i = 0; $i < 5 && $pid; $i++ ) {
+			sleep( 3 );
+			$s = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/status/fetch/', array( 'publish_id' => $pid ), $auth );
+			if ( is_wp_error( $s ) ) {
+				break;
+			}
+			$st = (string) ( $s['json']['data']['status'] ?? '' );
+			if ( 'FAILED' === $st ) {
+				return new WP_Error( 'myias_api', 'TikTok : ' . (string) ( $s['json']['data']['fail_reason'] ?? 'envoi refusé' ) );
+			}
+			if ( 'SEND_TO_USER_INBOX' === $st ) {
+				break;
+			}
+		}
+		return array( 'remote_id' => 'draft:' . $pid, 'url' => '' );
+	}
+
 	public function metrics( array $account, $remote_id ) {
-		if ( 0 === strpos( (string) $remote_id, 'publish:' ) ) {
+		if ( 0 === strpos( (string) $remote_id, 'publish:' ) || 0 === strpos( (string) $remote_id, 'draft:' ) ) {
 			return array();
 		}
 		$r = $this->http( 'POST', 'https://open.tiktokapis.com/v2/video/query/?fields=id,view_count,like_count,comment_count,share_count', array( 'filters' => array( 'video_ids' => array( (string) $remote_id ) ) ), array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );

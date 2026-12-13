@@ -235,6 +235,9 @@ ol.myias-ai-list>li.myias-ai{display:block;grid-template-columns:none}ol.myias-a
 .myias-tt .is-off{opacity:.5}
 .myias-tt-com{padding-left:22px;display:grid;gap:6px}
 .myias-tt-com[hidden]{display:none}
+.myias-tt-mode{display:grid;gap:6px;padding-bottom:8px;border-bottom:1px solid #e2e8f0}
+.myias-tt-direct{display:grid;gap:8px}
+.myias-tt-direct[hidden]{display:none}
 .myias-tt-label{margin:0;color:#0f766e;font-weight:600}
 .myias-tt-consent{margin:0;color:#475569}
 .myias-tt-warn{margin:0}

@@ -204,21 +204,24 @@
       var o = tt.opts || {}, photo = !state.video;
       var inter = [['comment', 'Commentaires'], ['duet', 'Duo'], ['stitch', 'Stitch']].filter(function (x) { return !photo || x[0] === 'comment'; });
       box.innerHTML = '<p class="myias-tt-who">' + (c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : '') + 'Publié sur <b>' + esc(c.nickname || c.username) + '</b>' + (c.username ? ' <small>@' + esc(c.username) + '</small>' : '') + '</p>' +
+        '<div class="myias-tt-mode"><label class="myias-check"><input type="radio" name="myias-tt-mode" value="direct"' + (o.mode !== 'draft' ? ' checked' : '') + '> <span><b>Publier directement</b> sur TikTok</span></label>' +
+        '<label class="myias-check"><input type="radio" name="myias-tt-mode" value="draft"' + (o.mode === 'draft' ? ' checked' : '') + '> <span><b>Envoyer dans mes brouillons TikTok</b> — vous terminez dans l’application (musique, confidentialité, publication)</span></label></div>' +
+        '<div class="myias-tt-direct">' +
         '<label>Qui peut voir cette publication ?<select class="myias-tt-privacy"><option value="">— Choisir —</option>' + c.privacy.map(function (p) { return '<option value="' + p.value + '"' + (o.privacy === p.value ? ' selected' : '') + '>' + esc(p.label) + '</option>'; }).join('') + '</select></label>' +
         '<div class="myias-tt-inter"><span>Autoriser :</span>' + inter.map(function (x) { var off = !c[x[0]]; return '<label class="myias-check' + (off ? ' is-off' : '') + '"' + (off ? ' title="Désactivé dans les paramètres de votre compte TikTok"' : '') + '><input type="checkbox" class="myias-tt-' + x[0] + '"' + (off ? ' disabled' : (o[x[0]] ? ' checked' : '')) + '> ' + x[1] + '</label>'; }).join('') + '</div>' +
         '<label class="myias-check"><input type="checkbox" class="myias-tt-commercial"' + (o.own_brand || o.branded ? ' checked' : '') + '><span>Divulguer un contenu commercial <small>(promotion d’une marque, d’un produit ou d’un service)</small></span></label>' +
         '<div class="myias-tt-com"' + (o.own_brand || o.branded ? '' : ' hidden') + '><label class="myias-check"><input type="checkbox" class="myias-tt-own"' + (o.own_brand ? ' checked' : '') + '><span><b>Votre marque</b> — vous faites la promotion de vous-même ou de votre entreprise</span></label>' +
         '<label class="myias-check"><input type="checkbox" class="myias-tt-branded"' + (o.branded ? ' checked' : '') + '><span><b>Contenu de marque</b> — vous faites la promotion d’une autre marque ou d’un tiers</span></label><p class="myias-tt-label"></p></div>' +
-        '<p class="myias-tt-consent"></p><p class="myias-tt-warn is-bad"></p>' +
-        '<p class="myias-muted">Après la publication, TikTok peut mettre quelques minutes à traiter le contenu avant qu’il apparaisse sur le profil.</p>';
+        '<p class="myias-tt-consent"></p></div><p class="myias-tt-warn is-bad"></p>' +
+        '<p class="myias-muted myias-tt-after"></p>';
       ttRefresh();
     }
     function ttRead() {
       var box = $('.myias-tt', root);
       if (!box || !tt.creator) { return null; }
       var v = function (k) { var i = $('.myias-tt-' + k, box); return !!(i && i.checked && !i.disabled); };
-      var com = v('commercial');
-      return { privacy: $('.myias-tt-privacy', box).value, comment: v('comment'), duet: v('duet'), stitch: v('stitch'), own_brand: com && v('own'), branded: com && v('branded') };
+      var com = v('commercial'), m = $('input[name="myias-tt-mode"]:checked', box);
+      return { mode: m && m.value === 'draft' ? 'draft' : 'direct', privacy: $('.myias-tt-privacy', box).value, comment: v('comment'), duet: v('duet'), stitch: v('stitch'), own_brand: com && v('own'), branded: com && v('branded') };
     }
     function ttRefresh() {
       var box = $('.myias-tt', root);
@@ -226,7 +229,9 @@
       // Duo et Stitch n'existent que pour les vidéos : on redessine si le type de média change.
       var photo = !state.video, hasDuet = !!$('.myias-tt-duet', box);
       if (photo === hasDuet) { tt.opts = ttRead(); ttRender(); return; }
-      var o = ttRead(), sel = $('.myias-tt-privacy', box), com = $('.myias-tt-commercial', box).checked;
+      var o = ttRead(), sel = $('.myias-tt-privacy', box), com = $('.myias-tt-commercial', box).checked, draft = o.mode === 'draft';
+      $('.myias-tt-direct', box).hidden = draft;
+      $('.myias-tt-after', box).textContent = draft ? 'TikTok vous enverra une notification : ouvrez l’application TikTok pour retrouver le brouillon, choisir la musique et la confidentialité, puis publier.' : 'Après la publication, TikTok peut mettre quelques minutes à traiter le contenu avant qu’il apparaisse sur le profil.';
       $('.myias-tt-com', box).hidden = !com;
       var priv = $('option[value="SELF_ONLY"]', sel);
       if (priv) {
@@ -242,6 +247,7 @@
       var o = ttRead();
       if (!o) { return $('.myias-tt', root) ? 'Le compte TikTok n’est pas encore chargé.' : ''; }
       if (state.video && tt.creator.max_sec && state.videoSec > tt.creator.max_sec) { return 'Vidéo trop longue pour ce compte TikTok (' + tt.creator.max_sec + ' s au plus).'; }
+      if (o.mode === 'draft') { return ''; }
       if ($('.myias-tt-commercial', root).checked && !o.own_brand && !o.branded) { return 'Indiquez si vous faites la promotion de votre marque, d’un tiers, ou des deux.'; }
       if (!o.privacy) { return 'Choisissez qui peut voir la publication TikTok.'; }
       return '';

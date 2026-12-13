@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.6.0 — 13 décembre 2026
+
+- **TikTok — envoi en brouillon** (portée `video.upload`) : panneau TikTok du Studio avec le choix « Publier directement » / « Envoyer dans mes brouillons TikTok » (option `tiktok.mode` = `direct` | `draft`, valeur par défaut `direct`). En brouillon : vidéo par `POST /v2/post/publish/inbox/video/init/` (FILE_UPLOAD par morceaux), photos par `content/init` avec `post_mode` = `MEDIA_UPLOAD` ; ni confidentialité, ni interactions, ni divulgation commerciale demandées (le créateur les règle dans l’application) ; statut `SEND_TO_USER_INBOX` attendu, identifiant `draft:{publish_id}` (pas de statistiques). La publication directe garde toutes les règles TikTok (choix explicite de la confidentialité, interactions, contenu commercial, consentement).
+
 ## 2.5.0 — 13 décembre 2026
 
 - **LinkedIn — version d’API** : `MYIAS_Net_Linkedin::VERSION` passe de 202411 (retirée par LinkedIn le 17 novembre 2025) à 202611 ; `MYIAS_Net_Linkedin::version()` et filtre `myias_linkedin_version` pour changer de version sans mise à jour.
