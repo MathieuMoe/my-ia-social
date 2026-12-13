@@ -15,7 +15,7 @@ defined( 'MYIAS_RELAY' ) || exit;
 final class Providers {
 
 	const GRAPH   = 'https://graph.facebook.com/v21.0/';
-	const LI_VER  = '202411';
+	const LI_VER  = '202611'; // version d'API LinkedIn (AAAAMM), retirée ~1 an après sa sortie ; surcharge : 'version' dans la config linkedin
 	const GOOGLE  = 'https://accounts.google.com/o/oauth2/v2/auth';
 	const GTOKEN  = 'https://oauth2.googleapis.com/token';
 
@@ -161,7 +161,7 @@ final class Providers {
 				$me    = Relay::api( 'GET', 'https://api.linkedin.com/v2/userinfo', null, $bear );
 				$out[] = array( 'kind' => 'person', 'name' => (string) ( $me['name'] ?? 'LinkedIn' ), 'remote_id' => (string) $me['sub'], 'avatar' => (string) ( $me['picture'] ?? '' ), 'followers' => -1, 'tokens' => $tok, 'data' => array() );
 				if ( ! empty( $app['pages'] ) ) {
-					$h = array_merge( $bear, array( 'LinkedIn-Version: ' . self::LI_VER, 'X-Restli-Protocol-Version: 2.0.0' ) );
+					$h = array_merge( $bear, array( 'LinkedIn-Version: ' . ( preg_match( '/^\d{6}$/', (string) ( $app['version'] ?? '' ) ) ? $app['version'] : self::LI_VER ), 'X-Restli-Protocol-Version: 2.0.0' ) );
 					$r = Relay::http( 'GET', 'https://api.linkedin.com/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED', null, $h );
 					foreach ( (array) ( $r['json']['elements'] ?? array() ) as $e ) {
 						$id = (string) preg_replace( '/^urn:li:organization:/', '', (string) ( $e['organization'] ?? '' ) );

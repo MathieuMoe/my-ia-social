@@ -41,7 +41,10 @@ return array(
 	'threads'    => array( 'client_id' => '', 'client_secret' => '' ), // cas d'usage « Threads API » de l'application Meta
 
 	// linkedin.com/developers : produits « Share on LinkedIn » + « Sign In with
-	// LinkedIn using OpenID Connect » ; « Community Management API » pour les pages.
+	// LinkedIn using OpenID Connect » (profil personnel). Laisser 'pages' à false :
+	// la « Community Management API » (pages entreprise) doit être SEULE sur son
+	// application LinkedIn et passe une vérification ; elle ne peut pas être ajoutée ici.
+	// 'version' (facultatif, AAAAMM) : version d'API LinkedIn si celle du relais est retirée.
 	'linkedin'   => array( 'client_id' => '', 'client_secret' => '', 'pages' => false ),
 
 	// console.cloud.google.com : un client OAuth « Application Web » sert

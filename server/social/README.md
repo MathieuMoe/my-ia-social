@@ -27,7 +27,7 @@ Si le serveur de licences a son propre routeur (front controller), il suffit d�
 | Facebook | developers.facebook.com (application « Entreprise », Facebook Login for Business) | …/callback/facebook | pages_show_list, pages_read_engagement, pages_manage_posts, read_insights, business_management |
 | Instagram | même application Meta | …/callback/instagram | instagram_basic, instagram_content_publish, instagram_manage_insights + pages_show_list, pages_read_engagement, business_management |
 | Threads | cas d’usage « Threads API » | …/callback/threads | threads_basic, threads_content_publish, threads_manage_insights |
-| LinkedIn | linkedin.com/developers | …/callback/linkedin | openid, profile, w_member_social ; avec `'pages' => true` : r_organization_social, w_organization_social, rw_organization_admin (Community Management API) |
+| LinkedIn | linkedin.com/developers (application rattachée à une page entreprise, vérifiée par son admin ; produits « Share on LinkedIn » + « Sign In with LinkedIn using OpenID Connect ») | …/callback/linkedin | openid, profile, w_member_social (profil personnel). Pages entreprise : la Community Management API doit être seule sur une application dédiée et vérifiée par LinkedIn — laisser `'pages' => false` |
 | Google Business Profile | console.cloud.google.com (client OAuth « Web ») | …/callback/google | business.manage (accès à l’API à demander à Google) |
 | YouTube | même projet Google | …/callback/youtube | youtube.upload, youtube.readonly |
 | Pinterest | developers.pinterest.com | …/callback/pinterest | boards:read, pins:read, pins:write, user_accounts:read |

@@ -9,7 +9,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 class MYIAS_Net_Linkedin extends MYIAS_Network {
 
 	const API     = 'https://api.linkedin.com/rest/';
-	const VERSION = '202411';
+	const V2      = 'https://api.linkedin.com/v2/';
+	/** Version d'API datée (AAAAMM) : chaque version est retirée par LinkedIn environ un an après sa sortie. */
+	const VERSION = '202611';
+
+	/** Version envoyée dans l'en-tête LinkedIn-Version (filtre « myias_linkedin_version » pour la changer sans mise à jour). */
+	public static function version() {
+		$v = (string) apply_filters( 'myias_linkedin_version', self::VERSION );
+		return preg_match( '/^\d{6}$/', $v ) ? $v : self::VERSION;
+	}
 
 	public $id       = 'linkedin';
 	public $label    = 'LinkedIn';
@@ -23,7 +31,7 @@ class MYIAS_Net_Linkedin extends MYIAS_Network {
 	private function headers( array $account ) {
 		return array(
 			'Authorization'             => 'Bearer ' . $account['tokens']['access_token'],
-			'LinkedIn-Version'          => self::VERSION,
+			'LinkedIn-Version'          => self::version(),
 			'X-Restli-Protocol-Version' => '2.0.0',
 		);
 	}
@@ -48,6 +56,76 @@ class MYIAS_Net_Linkedin extends MYIAS_Network {
 	}
 
 	public function publish( array $account, array $post ) {
+		$r = $this->publish_rest( $account, $post );
+		// Profil personnel : sans la Community Management API, LinkedIn peut refuser /rest/posts (403)
+		// alors que l'API « Share on LinkedIn » (/v2/ugcPosts) est permise avec w_member_social.
+		if ( is_wp_error( $r ) && 'org' !== $account['kind'] && 403 === (int) ( $r->get_error_data()['code'] ?? 0 ) ) {
+			$alt = $this->publish_ugc( $account, $post );
+			return is_wp_error( $alt ) ? $r : $alt;
+		}
+		return $r;
+	}
+
+	/** Publication via l'API « Share on LinkedIn » (/v2/ugcPosts), pour un profil personnel. */
+	private function publish_ugc( array $account, array $post ) {
+		$text  = (string) $post['text'];
+		$share = array( 'shareCommentary' => array( 'text' => $text ), 'shareMediaCategory' => 'NONE' );
+		if ( ! empty( $post['images'] ) ) {
+			$f = $this->media_file( $post['images'][0] );
+			if ( is_wp_error( $f ) ) {
+				return $f;
+			}
+			$h   = array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'], 'X-Restli-Protocol-Version' => '2.0.0' );
+			$reg = $this->http(
+				'POST',
+				self::V2 . 'assets?action=registerUpload',
+				array(
+					'registerUploadRequest' => array(
+						'recipes'              => array( 'urn:li:digitalmediaRecipe:feedshare-image' ),
+						'owner'                => $this->author( $account ),
+						'serviceRelationships' => array( array( 'relationshipType' => 'OWNER', 'identifier' => 'urn:li:userGeneratedContent' ) ),
+					),
+				),
+				$h
+			);
+			if ( is_wp_error( $reg ) ) {
+				return $reg;
+			}
+			$v   = $reg['json']['value'] ?? array();
+			$url = (string) ( $v['uploadMechanism']['com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest']['uploadUrl'] ?? '' );
+			if ( '' === $url || empty( $v['asset'] ) ) {
+				return new WP_Error( 'myias_api', $this->label . ' : téléversement de l’image refusé.' );
+			}
+			$put = $this->http( 'PUT', $url, $f['data'], array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'], 'Content-Type' => 'application/octet-stream' ), 120 );
+			if ( is_wp_error( $put ) ) {
+				return $put;
+			}
+			if ( $post['link'] && false === strpos( $text, $post['link'] ) ) {
+				$share['shareCommentary']['text'] = $text . "\n\n" . $post['link'];
+			}
+			$share['shareMediaCategory'] = 'IMAGE';
+			$share['media']              = array( array( 'status' => 'READY', 'media' => (string) $v['asset'], 'description' => array( 'text' => (string) ( $post['alt'] ?? '' ) ) ) );
+		} elseif ( $post['link'] ) {
+			$share['shareMediaCategory'] = 'ARTICLE';
+			$share['media']              = array( array( 'status' => 'READY', 'originalUrl' => (string) $post['link'], 'title' => array( 'text' => $post['title'] ? (string) $post['title'] : (string) wp_parse_url( $post['link'], PHP_URL_HOST ) ) ) );
+		}
+		$body = array(
+			'author'          => $this->author( $account ),
+			'lifecycleState'  => 'PUBLISHED',
+			'specificContent' => array( 'com.linkedin.ugc.ShareContent' => $share ),
+			'visibility'      => array( 'com.linkedin.ugc.MemberNetworkVisibility' => 'PUBLIC' ),
+		);
+		$r = $this->http( 'POST', self::V2 . 'ugcPosts', $body, array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'], 'X-Restli-Protocol-Version' => '2.0.0' ) );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		$h  = $r['headers'];
+		$id = isset( $h['x-restli-id'] ) ? (string) $h['x-restli-id'] : (string) ( $r['json']['id'] ?? '' );
+		return array( 'remote_id' => $id, 'url' => $id ? 'https://www.linkedin.com/feed/update/' . $id . '/' : '' );
+	}
+
+	/** Publication via l'API Posts (/rest/posts). */
+	private function publish_rest( array $account, array $post ) {
 		$body = array(
 			'author'                    => $this->author( $account ),
 			'commentary'                => $this->escape( (string) $post['text'] ),

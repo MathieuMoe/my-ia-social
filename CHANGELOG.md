@@ -1,5 +1,11 @@
 # Journal des versions — MyIASocial
 
+## 2.5.0 — 13 décembre 2026
+
+- **LinkedIn — version d’API** : `MYIAS_Net_Linkedin::VERSION` passe de 202411 (retirée par LinkedIn le 17 novembre 2025) à 202611 ; `MYIAS_Net_Linkedin::version()` et filtre `myias_linkedin_version` pour changer de version sans mise à jour.
+- **LinkedIn — profil personnel** : si `/rest/posts` (ou `/rest/images`) répond 403 pour un compte `person`, nouvel essai par l’API « Share on LinkedIn » (`/v2/assets?action=registerUpload` puis `/v2/ugcPosts`, texte brut, image ou lien), permise avec la seule portée `w_member_social`. Les pages entreprise restent sur l’API Posts.
+- **Relais 1.3.0** : `Providers::LI_VER` = 202611, surchargeable par `'version'` dans la config `linkedin` ; `config.sample.php` et README : `'pages'` à laisser à `false` (la Community Management API doit être seule sur son application LinkedIn).
+
 ## 2.4.0 — 13 décembre 2026
 
 - **Clés d’IA partagées** (`MYIAS_Keyring`) : protocole commun aux extensions MAM-COM — filtre `mamcom_ai_keyring` (chaque extension expose ses clés déchiffrées en mémoire, administrateurs seulement) et action `mamcom_ai_keyring_set` (l’extension cible enregistre avec son propre chiffrement et ajoute le fournisseur à sa liste d’IA). Encadré dans la section IA : tableau masqué (4 derniers caractères, identique / différente / absente), importer les manquantes, tout importer, copier vers les autres, copier et remplacer (requête AJAX `mamcom_keyring_{slug}`, nonce, `manage_options`). Identifiants communs : gemini, groq, anthropic, openai, mistral, openrouter, custom (adresse et modèle copiés pour custom).

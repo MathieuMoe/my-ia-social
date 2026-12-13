@@ -16,7 +16,7 @@
  *   GET  /status                                             → réseaux disponibles
  */
 
-define( 'MYIAS_RELAY', '1.2.1' );
+define( 'MYIAS_RELAY', '1.3.0' );
 
 require __DIR__ . '/lib/relay.php';
 require __DIR__ . '/lib/providers.php';
