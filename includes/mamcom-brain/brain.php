@@ -32,6 +32,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 class MAMCOM_Brain {
 
 	const STATE = 'mamcom_brain_state';
+	const MAIL   = 'mamcom_brain_mail';
+	const WEEKLY = 'mamcom_brain_weekly';
 
 	/** @var string version du cœur chargé */
 	public static $version = '';
@@ -52,6 +54,7 @@ class MAMCOM_Brain {
 			'incident'         => array( 'Problème sur le site', 4, '🩺' ),
 			'seo_gap'          => array( 'Recherche sans page', 2, '🔎' ),
 			'eco_heavy'        => array( 'Page lourde', 1, '🌱' ),
+			'eco_win'          => array( 'Progrès vérifié à faire connaître', 1, '✅' ),
 		);
 	}
 
@@ -62,19 +65,19 @@ class MAMCOM_Brain {
 				'label' => 'My IAssistant',
 				'pitch' => 'l’assistant de vente IA du site : il répond aux visiteurs, vend, et repère ce qu’ils demandent sans le trouver.',
 				'url'   => 'https://mam-com.com/my-iassistant/',
-				'kinds' => array( 'comment_question' ),
+				'kinds' => array( 'comment_question', 'incident' ),
 			),
 			'myiasocial'    => array(
 				'label' => 'MyIASocial',
 				'pitch' => 'les réseaux sociaux pilotés par l’IA : chaque demande ou produit qui attire devient une publication prête, avec les ventes mesurées.',
 				'url'   => 'https://mam-com.com/myiasocial/',
-				'kinds' => array( 'demand', 'objection', 'question', 'product_hot', 'product_push' ),
+				'kinds' => array( 'demand', 'objection', 'question', 'product_hot', 'product_push', 'eco_win' ),
 			),
 			'my-ia-doctor'  => array(
 				'label' => 'My IA Doctor',
 				'pitch' => 'l’IA qui surveille et répare le site : pannes, sécurité, référencement, ventes protégées.',
 				'url'   => 'https://mam-com.com/my-ia-doctor/',
-				'kinds' => array(),
+				'kinds' => array( 'eco_heavy' ),
 			),
 			'myiaecolo'     => array(
 				'label' => 'MyIAEcolo',
@@ -89,6 +92,9 @@ class MAMCOM_Brain {
 		self::$version = (string) $version;
 		add_action( 'admin_post_mamcom_brain_run', array( __CLASS__, 'handle_run' ) );
 		add_action( 'admin_post_mamcom_brain_dismiss', array( __CLASS__, 'handle_dismiss' ) );
+		add_action( 'admin_post_mamcom_brain_mail', array( __CLASS__, 'handle_mail' ) );
+		add_action( self::WEEKLY, array( __CLASS__, 'weekly' ) );
+		add_action( 'init', array( __CLASS__, 'schedule' ) );
 		do_action( 'mamcom_brain_loaded', self::$version );
 	}
 
@@ -111,6 +117,7 @@ class MAMCOM_Brain {
 				'slug'    => $slug,
 				'label'   => isset( $p['label'] ) ? (string) $p['label'] : $slug,
 				'url'     => isset( $p['url'] ) ? (string) $p['url'] : '',
+				'overview' => isset( $p['overview'] ) ? (string) $p['overview'] : '',
 				'pro'     => ! empty( $p['pro'] ),
 				'kpis'    => isset( $p['kpis'] ) && is_callable( $p['kpis'] ) ? $p['kpis'] : null,
 				'signals' => isset( $p['signals'] ) && is_callable( $p['signals'] ) ? $p['signals'] : null,
@@ -153,6 +160,7 @@ class MAMCOM_Brain {
 					'prev'   => isset( $k['prev'] ) ? $k['prev'] : null,
 					'unit'   => isset( $k['unit'] ) ? (string) $k['unit'] : '',
 					'money'  => ! empty( $k['money'] ),
+					'lower'  => ! empty( $k['lower'] ), // une baisse est un progrès (erreurs, CO2e…)
 					'link'   => isset( $k['link'] ) ? (string) $k['link'] : '',
 					// Commandes concernées (identifiant => montant) : une vente vue par deux outils ne compte qu'une fois.
 					'orders' => isset( $k['orders'] ) && is_array( $k['orders'] ) ? $k['orders'] : null,
@@ -369,6 +377,137 @@ class MAMCOM_Brain {
 	}
 
 	/* ------------------------------------------------------------------ */
+	/* Bilan unique du lundi                                               */
+	/* ------------------------------------------------------------------ */
+
+	/** Réglages du bilan : un seul e-mail pour toutes les extensions MAM-COM. */
+	public static function mail_settings() {
+		$m = get_option( self::MAIL, array() );
+		$m = is_array( $m ) ? $m : array();
+		return $m + array( 'on' => true, 'to' => (string) get_option( 'admin_email' ), 'last' => 0 );
+	}
+
+	/** Lundi 8 h (heure du site), programmé une seule fois quel que soit le nombre d'extensions. */
+	public static function schedule() {
+		if ( wp_next_scheduled( self::WEEKLY ) ) {
+			return;
+		}
+		$tz   = wp_timezone();
+		$next = new \DateTime( 'monday this week 08:00', $tz );
+		if ( $next->getTimestamp() <= time() ) {
+			$next = new \DateTime( 'monday next week 08:00', $tz );
+		}
+		wp_schedule_event( $next->getTimestamp(), 'weekly', self::WEEKLY );
+	}
+
+	/** Adresse de l'écran « Vue d'ensemble » (celle de la première extension qui en a un). */
+	public static function overview_url() {
+		foreach ( self::providers() as $p ) {
+			if ( $p['overview'] ) {
+				return $p['overview'];
+			}
+		}
+		return admin_url();
+	}
+
+	/** Contenu du bilan de la semaine : array( subject, html ) ou null s'il n'y a rien à dire. */
+	public static function digest() {
+		$providers = self::providers();
+		if ( ! $providers ) {
+			return null;
+		}
+		$kpis  = self::kpis( 7 );
+		$rev   = self::revenue( $kpis );
+		$m     = self::missions( 7, 5 );
+		$facts = self::facts();
+		$conf  = array_filter( $facts, function ( $f ) {
+			return ! empty( $f['conflict'] );
+		} );
+		$url   = self::overview_url();
+		$site  = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+		$c     = 'font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1f2937';
+		$h     = '<div style="' . $c . ';max-width:620px;margin:auto"><h2 style="margin:0 0 4px">Votre semaine avec vos outils IA</h2><p style="color:#6b7280;margin:0 0 18px">' . esc_html( $site ) . ' · 7 derniers jours · ' . esc_html( implode( ', ', wp_list_pluck( $providers, 'label' ) ) ) . '</p>';
+		if ( $rev && $rev['now'] > 0 ) {
+			$h .= '<div style="background:#eef2ff;border-radius:12px;padding:14px 16px;margin:0 0 14px"><div style="color:#4b5563;font-size:13px">Ventes attribuées à vos outils IA</div><div style="font-size:26px;font-weight:700">' . esc_html( MAMCOM_Brain_UI::money( $rev['now'] ) ) . '</div>' . ( $rev['prev'] > 0 ? '<div style="font-size:13px;color:#4b5563">semaine précédente : ' . esc_html( MAMCOM_Brain_UI::money( $rev['prev'] ) ) . '</div>' : '' ) . '</div>';
+		}
+		if ( $kpis ) {
+			$h .= '<table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px;margin:0 0 16px">';
+			foreach ( $kpis as $k ) {
+				$val = $k['money'] ? MAMCOM_Brain_UI::money( $k['value'] ) : ( is_numeric( $k['value'] ) ? number_format_i18n( (float) $k['value'], floor( (float) $k['value'] ) == (float) $k['value'] ? 0 : 2 ) : (string) $k['value'] ) . ( $k['unit'] ? ' ' . $k['unit'] : '' );
+				$h  .= '<tr><td style="padding:6px 0;border-bottom:1px solid #eee">' . esc_html( $k['label'] ) . ' <span style="color:#9ca3af;font-size:12px">' . esc_html( isset( $providers[ $k['source'] ] ) ? $providers[ $k['source'] ]['label'] : '' ) . '</span></td><td style="padding:6px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600">' . esc_html( $val ) . '</td><td style="padding:6px 0 6px 8px;border-bottom:1px solid #eee;text-align:right;font-size:12px;width:70px">' . wp_strip_all_tags( MAMCOM_Brain_UI::trend( $k['value'], $k['prev'], $k['lower'] ) ) . '</td></tr>';
+			}
+			$h .= '</table>';
+		}
+		if ( $m['missions'] ) {
+			$kinds = self::kinds();
+			$h    .= '<h3 style="margin:18px 0 8px">À faire ensemble cette semaine</h3><ol style="padding-left:18px;margin:0 0 12px">';
+			foreach ( $m['missions'] as $s ) {
+				$h .= '<li style="margin:0 0 8px">' . esc_html( isset( $kinds[ $s['kind'] ] ) ? $kinds[ $s['kind'] ][2] . ' ' : '' ) . '<b>' . esc_html( $s['title'] ) . '</b><br><span style="color:#6b7280;font-size:13px">' . esc_html( implode( ' ou ', array_map( function ( $a ) {
+					return $a['label'] . ' (' . $a['by'] . ')';
+				}, $s['actions'] ) ) ) . '</span></li>';
+			}
+			$h .= '</ol>';
+		}
+		if ( $conf ) {
+			$h .= '<p style="margin:0 0 12px">⚠️ ' . count( $conf ) . ' information' . ( count( $conf ) > 1 ? 's diffèrent' : ' diffère' ) . ' d’un outil à l’autre : à harmoniser pour que vos clients lisent partout la même chose.</p>';
+		}
+		$done = array_filter( (array) self::state()['done'], function ( $d ) {
+			return (int) $d['t'] > time() - 7 * DAY_IN_SECONDS;
+		} );
+		if ( $done ) {
+			$h .= '<p style="margin:0 0 12px;color:#047857">✓ ' . count( $done ) . ' action' . ( count( $done ) > 1 ? 's faites' : ' faite' ) . ' ensemble cette semaine.</p>';
+		}
+		if ( ! $kpis && ! $m['missions'] && ! $conf ) {
+			return null;
+		}
+		$h .= '<p style="margin:20px 0"><a href="' . esc_url( $url ) . '" style="background:#2563eb;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Ouvrir la vue d’ensemble</a></p>';
+		$h .= '<p style="color:#9ca3af;font-size:12px">Un seul bilan pour toutes vos extensions MAM-COM. Pour l’arrêter ou changer l’adresse : Vue d’ensemble → en bas de page.</p></div>';
+		$subj = 'Votre semaine' . ( $rev && $rev['now'] > 0 ? ' : ' . MAMCOM_Brain_UI::money( $rev['now'] ) . ' de ventes avec vos outils IA' : ' avec vos outils IA' ) . ( $m['missions'] ? ' · ' . count( $m['missions'] ) . ' action' . ( count( $m['missions'] ) > 1 ? 's' : '' ) . ' à faire' : '' );
+		return array( '[' . $site . '] ' . $subj, $h );
+	}
+
+	/** Envoi du lundi (une fois par semaine au plus, même si l'événement est déclenché deux fois). */
+	public static function weekly( $force = false ) {
+		$set = self::mail_settings();
+		if ( ! $force && ( empty( $set['on'] ) || (int) $set['last'] > time() - 6 * DAY_IN_SECONDS ) ) {
+			return false;
+		}
+		$d = self::digest();
+		if ( ! $d || ! is_email( $set['to'] ) ) {
+			return false;
+		}
+		$ok = wp_mail( $set['to'], $d[0], $d[1], array( 'Content-Type: text/html; charset=UTF-8' ) );
+		if ( $ok && ! $force ) {
+			$set['last'] = time();
+			update_option( self::MAIL, $set, false );
+		}
+		return $ok;
+	}
+
+	public static function handle_mail() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Accès refusé.' );
+		}
+		check_admin_referer( 'mamcom_brain' );
+		$set       = self::mail_settings();
+		$set['on'] = ! empty( $_POST['on'] );
+		$to        = isset( $_POST['to'] ) ? sanitize_email( wp_unslash( $_POST['to'] ) ) : '';
+		if ( $to ) {
+			$set['to'] = $to;
+		}
+		update_option( self::MAIL, $set, false );
+		if ( ! empty( $_POST['preview'] ) ) {
+			$ok = self::weekly( true );
+			$r  = array( 'ok' => (bool) $ok, 'message' => $ok ? 'Aperçu du bilan envoyé à ' . $set['to'] . '.' : 'Envoi impossible : rien à résumer pour l’instant, ou le site n’arrive pas à envoyer d’e-mails.', 'link' => '' );
+		} else {
+			$r = array( 'ok' => true, 'message' => $set['on'] ? 'Bilan du lundi activé : ' . $set['to'] . '.' : 'Bilan du lundi arrêté.', 'link' => '' );
+		}
+		set_transient( 'mamcom_brain_notice_' . get_current_user_id(), $r, 120 );
+		wp_safe_redirect( self::back() );
+		exit;
+	}
+
+	/* ------------------------------------------------------------------ */
 	/* Formulaires                                                         */
 	/* ------------------------------------------------------------------ */
 
@@ -404,27 +543,28 @@ class MAMCOM_Brain {
 /** Écran « Vue d'ensemble » (le même dans chaque extension). */
 class MAMCOM_Brain_UI {
 
-	private static function money( $v ) {
+	public static function money( $v ) {
 		if ( function_exists( 'wc_price' ) ) {
 			return wp_strip_all_tags( wc_price( $v ) );
 		}
 		return number_format_i18n( (float) $v, 2 ) . ' €';
 	}
 
-	private static function trend( $now, $prev ) {
+	public static function trend( $now, $prev, $lower = false ) {
 		if ( null === $prev || ! is_numeric( $prev ) || ! is_numeric( $now ) ) {
 			return '';
 		}
 		$now  = (float) $now;
 		$prev = (float) $prev;
 		if ( $prev <= 0 ) {
-			return $now > 0 ? '<span class="mb-up">nouveau</span>' : '';
+			return $now > 0 ? '<span class="' . ( $lower ? 'mb-down' : 'mb-up' ) . '">nouveau</span>' : '';
 		}
 		$d = round( ( $now - $prev ) / $prev * 100 );
 		if ( 0.0 === (float) $d ) {
 			return '<span class="mb-flat">=</span>';
 		}
-		return '<span class="' . ( $d > 0 ? 'mb-up' : 'mb-down' ) . '">' . ( $d > 0 ? '+' : '' ) . (int) $d . ' %</span>';
+		$good = $lower ? $d < 0 : $d > 0;
+		return '<span class="' . ( $good ? 'mb-up' : 'mb-down' ) . '">' . ( $d > 0 ? '+' : '' ) . (int) $d . ' %</span>';
 	}
 
 	private static function css() {
@@ -520,9 +660,9 @@ class MAMCOM_Brain_UI {
 				echo '<div class="mb-kpi mb-hero"><small>Ventes attribuées à vos outils IA</small><b>' . esc_html( self::money( $rev['now'] ) ) . '</b>' . self::trend( $rev['now'], $rev['prev'] ) . ' <small>tous outils réunis' . ( $rev['shared'] ? ', ' . (int) $rev['shared'] . ' commande' . ( $rev['shared'] > 1 ? 's' : '' ) . ' aidée' . ( $rev['shared'] > 1 ? 's' : '' ) . ' par plusieurs outils comptée' . ( $rev['shared'] > 1 ? 's' : '' ) . ' une fois' : '' ) . '</small></div>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			}
 			foreach ( $kpis as $k ) {
-				$val = $k['money'] ? self::money( $k['value'] ) : ( is_numeric( $k['value'] ) ? number_format_i18n( (float) $k['value'], floor( (float) $k['value'] ) == (float) $k['value'] ? 0 : 1 ) : (string) $k['value'] ) . ( $k['unit'] ? ' ' . $k['unit'] : '' );
+				$val = $k['money'] ? self::money( $k['value'] ) : ( is_numeric( $k['value'] ) ? number_format_i18n( (float) $k['value'], floor( (float) $k['value'] ) == (float) $k['value'] ? 0 : ( abs( (float) $k['value'] ) < 1 ? 2 : 1 ) ) : (string) $k['value'] ) . ( $k['unit'] ? ' ' . $k['unit'] : '' );
 				$lab = isset( $providers[ $k['source'] ] ) ? $providers[ $k['source'] ]['label'] : $k['source'];
-				echo '<div class="mb-kpi"><small>' . esc_html( $k['label'] ) . '</small><b>' . ( $k['link'] ? '<a href="' . esc_url( $k['link'] ) . '" style="color:inherit;text-decoration:none">' . esc_html( $val ) . '</a>' : esc_html( $val ) ) . '</b>' . self::trend( $k['value'], $k['prev'] ) . ' <small>' . esc_html( $lab ) . '</small></div>'; // phpcs:ignore WordPress.Security.EscapeOutput
+				echo '<div class="mb-kpi"><small>' . esc_html( $k['label'] ) . '</small><b>' . ( $k['link'] ? '<a href="' . esc_url( $k['link'] ) . '" style="color:inherit;text-decoration:none">' . esc_html( $val ) . '</a>' : esc_html( $val ) ) . '</b>' . self::trend( $k['value'], $k['prev'], $k['lower'] ) . ' <small>' . esc_html( $lab ) . '</small></div>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			}
 			echo '</div></div>';
 		}
@@ -590,6 +730,12 @@ class MAMCOM_Brain_UI {
 			}
 			echo '</table></div>';
 		}
+		$ms = MAMCOM_Brain::mail_settings();
+		echo '<div class="mb-card"><h3>Bilan du lundi</h3><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mb-acts" style="margin:0">';
+		wp_nonce_field( 'mamcom_brain' );
+		echo '<input type="hidden" name="action" value="mamcom_brain_mail"><input type="hidden" name="back" value="' . esc_attr( $back ) . '">';
+		echo '<label><input type="checkbox" name="on" value="1"' . checked( ! empty( $ms['on'] ), true, false ) . '> Un seul e-mail chaque lundi pour toutes vos extensions MAM-COM, à</label> <input type="email" name="to" value="' . esc_attr( $ms['to'] ) . '" class="regular-text" style="max-width:260px">';
+		echo '<button type="submit" class="button">Enregistrer</button><button type="submit" name="preview" value="1" class="button-link">Recevoir un aperçu maintenant</button></form></div>';
 		echo '<p class="mb-muted" style="font-size:11px">Intelligence commune MAM-COM ' . esc_html( MAMCOM_Brain::$version ) . ' · ' . (int) count( $providers ) . ' outil' . ( count( $providers ) > 1 ? 's' : '' ) . ' relié' . ( count( $providers ) > 1 ? 's' : '' ) . '.</p>';
 		echo '</div>';
 	}

@@ -52,13 +52,14 @@ class MYIAS_Brain {
 		$p[ self::SLUG ] = array(
 			'label'   => 'MyIASocial',
 			'url'     => MYIAS_Admin::url( 'dashboard' ),
+			'overview' => MYIAS_Admin::url( 'ensemble' ),
 			'pro'     => MYIAS_Plan::pro(),
 			'kpis'    => array( __CLASS__, 'kpis' ),
 			'signals' => array( __CLASS__, 'signals' ),
 			'actions' => array(
 				'draft' => array(
 					'label' => 'Préparer une publication',
-					'kinds' => array( 'demand', 'objection', 'question', 'product_push', 'product_hot' ),
+					'kinds' => array( 'demand', 'objection', 'question', 'product_push', 'product_hot', 'eco_win' ),
 					'desc'  => 'L’IA de MyIASocial rédige une publication par réseau connecté, enregistrée en brouillon : vous la relisez et la programmez.',
 					'run'   => array( __CLASS__, 'draft' ),
 				),
@@ -132,6 +133,8 @@ class MYIAS_Brain {
 				return 'Nos clients hésitent à cause de : ' . $text . ( ! empty( $d['examples'] ) ? ' (ils disent par exemple « ' . implode( ' », « ', array_slice( (array) $d['examples'], 0, 2 ) ) . ' »)' : '' ) . '. Écrire une publication rassurante et concrète qui lève ce frein, uniquement avec des faits vrais de la marque.' . ( ! empty( $d['advice'] ) ? ' Piste : ' . $d['advice'] : '' );
 			case 'question':
 				return 'Question fréquente de nos clients : « ' . $text . ' ». Écrire une publication utile qui y répond, uniquement avec des faits vrais de la marque ; s’il manque une information, inviter à nous contacter.';
+			case 'eco_win':
+				return 'Résultat mesuré à partager : « ' . $text . ' »' . ( ! empty( $d['source'] ) ? ' (' . $d['source'] . ')' : '' ) . '. Écrire une publication sobre qui présente ce chiffre tel quel, avec sa méthode et sa date, et ce que nous avons fait pour y arriver. Interdit : « vert », « écologique », « neutre en carbone », « zéro émission », « respectueux de la planète » ou toute promesse générale ; ne pas arrondir ni extrapoler le chiffre.';
 			default:
 				return $text;
 		}
@@ -153,7 +156,7 @@ class MYIAS_Brain {
 				$nets[] = $row['network'];
 			}
 		}
-		$goal = 'objection' === $s['kind'] || 'demand' === $s['kind'] ? 'sales' : 'engagement';
+		$goal = 'objection' === $s['kind'] || 'demand' === $s['kind'] ? 'sales' : ( 'eco_win' === $s['kind'] ? 'visibility' : 'engagement' );
 		$gen  = MYIAS_Studio::generate( array( 'source_type' => 'idea', 'idea' => self::idea( $s ), 'networks' => array_values( array_unique( $nets ) ), 'goal' => $goal ) );
 		if ( is_wp_error( $gen ) ) {
 			return array( 'ok' => false, 'message' => 'Rédaction impossible : ' . $gen->get_error_message() );

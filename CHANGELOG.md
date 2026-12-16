@@ -1,5 +1,10 @@
 # Journal des versions — MyIASocial
 
+## 2.8.0 — 17 décembre 2026
+
+- **Cœur commun 1.1.0** (`includes/mamcom-brain/`) : chiffres où une baisse est un progrès, adresse `overview`, bilan unique du lundi (`mamcom_brain_weekly`).
+- **`MYIAS_Brain`** : l’action `draft` accepte les signaux `eco_win` (MyIAEcolo) ; sujet construit à partir de la phrase vérifiée, objectif `visibility`, vocabulaire interdit rappelé à l’IA. Le filtre `myias_pre_publish` reçoit le garde-fou de MyIAEcolo quand il est installé.
+
 ## 2.7.0 — 16 décembre 2026
 
 - **Intelligence commune MAM-COM** (`includes/mamcom-brain/`, cœur 1.0.0 partagé par toutes les extensions MAM-COM ; la version la plus récente installée est chargée une seule fois). Chaque extension se déclare par le filtre `mamcom_brain_providers` (chiffres, signaux, faits, actions). Page `ensemble` (« Vue d’ensemble », groupe Pilotage).
