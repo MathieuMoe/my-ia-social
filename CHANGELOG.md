@@ -1,5 +1,10 @@
 # Journal des versions — MyIASocial
 
+## 2.7.0 — 16 décembre 2026
+
+- **Intelligence commune MAM-COM** (`includes/mamcom-brain/`, cœur 1.0.0 partagé par toutes les extensions MAM-COM ; la version la plus récente installée est chargée une seule fois). Chaque extension se déclare par le filtre `mamcom_brain_providers` (chiffres, signaux, faits, actions). Page `ensemble` (« Vue d’ensemble », groupe Pilotage).
+- **`MYIAS_Brain`** : chiffres (publications, clics vers le site, ventes venues des réseaux avec la liste des commandes `wc:{id}` pour le dédoublonnage) ; signaux `comment_question` (questions en commentaire classées `question`, `known = 0`, non traitées ; Pro, messagerie) ; action `draft` « Préparer une publication » pour les signaux `demand`, `objection`, `question`, `product_push`, `product_hot` d’une autre extension : `MYIAS_Studio::generate()` (source `idea`, sujet construit selon le signal, objectif `sales` ou `engagement`) puis `MYIAS_Posts::create()` en brouillon sur tous les comptes connectés.
+
 ## 2.6.1 — 13 décembre 2026
 
 - **TikTok** : `creator_info/query` envoyait un corps `[]` (tableau JSON vide), refusé par TikTok (« The request parameter type is incorrect ») ; le corps est maintenant `{}` avec `Content-Type: application/json; charset=UTF-8`.

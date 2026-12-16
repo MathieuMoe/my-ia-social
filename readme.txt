@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.6.1
+Stable tag: 2.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,9 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 2.7.0 =
+* Nouvelle page « Vue d’ensemble » : MyIASocial et vos autres extensions MAM-COM (My IAssistant, et bientôt My IA Doctor et MyIAEcolo) mettent leurs observations en commun. Une demande de vos visiteurs, un frein à l’achat ou une question repérés par l’assistant deviennent une publication préparée en un clic (en brouillon) ; les ventes venues des réseaux et du chat sont additionnées sans compter deux fois la même commande.
 
 = 2.6.1 =
 * TikTok : correction du panneau de publication (« The request parameter type is incorrect » à la lecture du compte).

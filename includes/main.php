@@ -6,9 +6,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-foreach ( array( 'settings', 'ai', 'db', 'network', 'accounts', 'posts', 'links', 'metrics', 'studio', 'advisor', 'license', 'updater', 'rest', 'admin', 'pdf', 'mcp', 'agency', 'guard', 'agents', 'inbox', 'shop', 'boost', 'trends', 'lang', 'suggest', 'triggers', 'aiact', 'seo', 'geo', 'analytics', 'help', 'wizard', 'keyring' ) as $myias_f ) {
+foreach ( array( 'settings', 'ai', 'db', 'network', 'accounts', 'posts', 'links', 'metrics', 'studio', 'advisor', 'license', 'updater', 'rest', 'admin', 'pdf', 'mcp', 'agency', 'guard', 'agents', 'inbox', 'shop', 'boost', 'trends', 'lang', 'suggest', 'triggers', 'aiact', 'seo', 'geo', 'analytics', 'help', 'wizard', 'keyring', 'brain' ) as $myias_f ) {
 	require_once MYIAS_DIR . 'includes/class-myias-' . $myias_f . '.php';
 }
+require_once MYIAS_DIR . 'includes/mamcom-brain/loader.php';
 foreach ( glob( MYIAS_DIR . 'includes/networks/class-myias-net-*.php' ) as $myias_f ) {
 	require_once $myias_f;
 }
@@ -74,6 +75,7 @@ add_action( 'plugins_loaded', function () {
 	MYIAS_GEO::init();
 	MYIAS_Analytics::init();
 	MYIAS_Wizard::init();
+	MYIAS_Brain::init();
 	if ( is_admin() ) {
 		MYIAS_Admin::init();
 	}
