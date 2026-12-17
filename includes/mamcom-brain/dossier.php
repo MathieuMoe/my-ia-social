@@ -28,6 +28,7 @@ if ( ! class_exists( 'MAMCOM_Dossier', false ) ) {
 			add_action( 'admin_post_mamcom_dossier_view', array( __CLASS__, 'handle_view' ) );
 			add_action( 'admin_post_mamcom_dossier_json', array( __CLASS__, 'handle_json' ) );
 			add_action( 'admin_post_mamcom_dossier_seal', array( __CLASS__, 'handle_seal' ) );
+			add_action( 'admin_post_mamcom_dossier_fix', array( __CLASS__, 'handle_fix' ) );
 		}
 
 		/** Domaines du dossier : libellé, texte, date d'application, ce qu'il demande (en clair). */
@@ -304,6 +305,125 @@ if ( ! class_exists( 'MAMCOM_Dossier', false ) ) {
 		}
 
 		/* ------------------------------------------------------------------ */
+		/* Corrections                                                         */
+		/* ------------------------------------------------------------------ */
+
+		/** Vérification en direct par son identifiant (« extension:point » ou « core:point »), ou null. */
+		public static function live_check( $id ) {
+			foreach ( self::checks( false ) as $c ) {
+				if ( $c['id'] === $id ) {
+					return $c;
+				}
+			}
+			return null;
+		}
+
+		/** Points à corriger (non conformes d'abord). */
+		public static function to_fix( array $checks ) {
+			$out = array_values( array_filter( $checks, function ( $c ) {
+				return 'fail' === $c['status'] || 'warn' === $c['status'];
+			} ) );
+			usort( $out, function ( $a, $b ) {
+				return ( 'fail' === $b['status'] ) <=> ( 'fail' === $a['status'] );
+			} );
+			return $out;
+		}
+
+		/** Correction automatique déclarée par une extension pour ce point, ou null. */
+		public static function fix_def( $check_id ) {
+			$parts = explode( ':', (string) $check_id, 2 );
+			if ( 2 !== count( $parts ) ) {
+				return null;
+			}
+			$p = MAMCOM_Brain::providers()[ $parts[0] ] ?? null;
+			$f = $p ? ( $p['fixes'][ $parts[1] ] ?? null ) : null;
+			return is_array( $f ) && isset( $f['run'] ) && is_callable( $f['run'] ) ? $f + array( 'label' => 'Correction', 'by' => $p['label'] ) : null;
+		}
+
+		/** Liste des corrections automatiques disponibles : id du point => libellé. */
+		public static function fixes_available() {
+			$out = array();
+			foreach ( MAMCOM_Brain::providers() as $slug => $p ) {
+				foreach ( $p['fixes'] as $id => $f ) {
+					if ( is_array( $f ) && isset( $f['run'] ) && is_callable( $f['run'] ) ) {
+						$out[ $slug . ':' . $id ] = (string) ( $f['label'] ?? 'Correction' );
+					}
+				}
+			}
+			return $out;
+		}
+
+		/**
+		 * Applique une correction déclarée (appelée par l'agent de My IA Doctor, après validation de l'utilisateur).
+		 *
+		 * @return array [ ok, message, data ] (data sert à annuler)
+		 */
+		public static function run_fix( $check_id ) {
+			$f = self::fix_def( $check_id );
+			if ( ! $f ) {
+				return array( 'ok' => false, 'message' => 'Aucune correction automatique pour ce point : il se corrige autrement (voir « quoi faire » dans le dossier).' );
+			}
+			try {
+				$r = call_user_func( $f['run'] );
+			} catch ( \Throwable $e ) {
+				return array( 'ok' => false, 'message' => 'Correction impossible : ' . $e->getMessage() );
+			}
+			return is_array( $r ) ? $r + array( 'ok' => false, 'message' => '', 'data' => null ) : array( 'ok' => (bool) $r, 'message' => '', 'data' => null );
+		}
+
+		public static function undo_fix( $check_id, $data ) {
+			$f = self::fix_def( $check_id );
+			if ( ! $f || ! isset( $f['undo'] ) || ! is_callable( $f['undo'] ) ) {
+				return array( 'ok' => false, 'message' => 'Cette correction ne peut pas être annulée automatiquement.' );
+			}
+			try {
+				$r = call_user_func( $f['undo'], $data );
+			} catch ( \Throwable $e ) {
+				return array( 'ok' => false, 'message' => 'Annulation impossible : ' . $e->getMessage() );
+			}
+			return is_array( $r ) ? $r : array( 'ok' => (bool) $r, 'message' => $r ? 'Correction annulée.' : 'Annulation impossible.' );
+		}
+
+		/** Assistant qui corrige (My IA Doctor) : [ label, callable ] ou null. */
+		public static function fixer() {
+			foreach ( MAMCOM_Brain::providers() as $p ) {
+				if ( $p['fixer'] ) {
+					return array( 'label' => $p['label'], 'run' => $p['fixer'] );
+				}
+			}
+			return null;
+		}
+
+		public static function fix_url( $check_id ) {
+			return wp_nonce_url( admin_url( 'admin-post.php?action=mamcom_dossier_fix&check=' . rawurlencode( $check_id ) ), 'mamcom_dossier' );
+		}
+
+		/** « Corriger avec My IA Doctor » : un point, ou tous (check=all). */
+		public static function handle_fix() {
+			self::guard();
+			$id     = isset( $_GET['check'] ) ? sanitize_text_field( wp_unslash( $_GET['check'] ) ) : '';
+			$checks = self::to_fix( self::checks( false ) );
+			if ( 'all' !== $id ) {
+				$checks = array_values( array_filter( $checks, function ( $c ) use ( $id ) {
+					return $c['id'] === $id;
+				} ) );
+			}
+			if ( ! $checks ) {
+				self::notice( true, 'Ce point est déjà corrigé : établissez un nouveau dossier pour le constater.' );
+				wp_safe_redirect( self::back() );
+				exit;
+			}
+			$fx = self::fixer();
+			if ( ! $fx ) {
+				wp_safe_redirect( $checks[0]['link'] ? $checks[0]['link'] : self::back() );
+				exit;
+			}
+			$url = call_user_func( $fx['run'], $checks );
+			wp_safe_redirect( $url ? $url : self::back() );
+			exit;
+		}
+
+		/* ------------------------------------------------------------------ */
 		/* Sceau                                                               */
 		/* ------------------------------------------------------------------ */
 
@@ -445,6 +565,7 @@ if ( ! class_exists( 'MAMCOM_Dossier', false ) ) {
 				$by[ $c['area'] ][] = $c;
 			}
 			$when = wp_date( 'j F Y à H:i', strtotime( $d['generated'] ) );
+			$fx   = self::fixer();
 			$pill = function ( $s ) use ( $st ) {
 				return '<span class="pill" style="background:' . esc_attr( $st[ $s ][1] ) . '">' . esc_html( $st[ $s ][2] . ' ' . $st[ $s ][0] ) . '</span>';
 			};
@@ -456,8 +577,8 @@ if ( ! class_exists( 'MAMCOM_Dossier', false ) ) {
 				. '.muted{color:#6b7280}.law{color:#4b5563;font-size:13px;margin:0 0 10px}.pill{color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}'
 				. 'table{width:100%;border-collapse:collapse;margin:6px 0 4px}td{border-top:1px solid #eee;padding:8px 6px;vertical-align:top}td.s{width:150px}.ev{color:#374151;font-size:13px}.fx{font-size:13px;margin-top:4px}.by{color:#9ca3af;font-size:12px}'
 				. '.box{border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px;margin:14px 0}.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0}.sum>div{border:1px solid #e5e7eb;border-radius:10px;padding:10px}'
-				. 'code{font-size:12px;word-break:break-all;background:#f3f4f6;padding:2px 4px;border-radius:4px}.bar{display:flex;gap:8px;margin:0 0 16px}.bar a,.bar button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #2563eb;background:#2563eb;color:#fff;text-decoration:none;cursor:pointer}.bar a.sec{background:#fff;color:#2563eb}'
-				. '@media print{.bar{display:none}body{margin:0;max-width:none}h2{break-after:avoid}tr{break-inside:avoid}a{color:inherit;text-decoration:none}}'
+				. '.np{font-size:13px;margin-top:4px}code{font-size:12px;word-break:break-all;background:#f3f4f6;padding:2px 4px;border-radius:4px}.bar{display:flex;gap:8px;margin:0 0 16px}.bar a,.bar button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #2563eb;background:#2563eb;color:#fff;text-decoration:none;cursor:pointer}.bar a.sec{background:#fff;color:#2563eb}'
+				. '@media print{.bar,.np{display:none}body{margin:0;max-width:none}h2{break-after:avoid}tr{break-inside:avoid}a{color:inherit;text-decoration:none}}'
 				. '</style></head><body>';
 			echo '<div class="bar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button><a class="sec" href="' . esc_url( $json_url ) . '">Données du dossier (JSON)</a><a class="sec" href="' . esc_url( self::back() !== admin_url() ? self::back() : admin_url() ) . '">Retour</a></div>';
 			echo '<h1>Dossier de conformité 2026</h1><div class="muted">' . esc_html( $d['name'] ) . ' · ' . esc_html( $d['site'] ) . '<br>Établi le ' . esc_html( $when ) . ( $d['by'] ? ' par ' . esc_html( $d['by'] ) : '' ) . ' · outils : ' . esc_html( implode( ', ', $d['tools'] ) ) . '</div>';
@@ -477,7 +598,8 @@ if ( ! class_exists( 'MAMCOM_Dossier', false ) ) {
 				foreach ( $by[ $k ] as $c ) {
 					echo '<tr><td class="s">' . $pill( $c['status'] ) . '</td><td><strong>' . esc_html( $c['label'] ) . '</strong> <span class="by">· ' . esc_html( $c['by'] ) . '</span>' // phpcs:ignore WordPress.Security.EscapeOutput
 						. ( $c['evidence'] ? '<div class="ev">' . esc_html( $c['evidence'] ) . '</div>' : '' )
-						. ( $c['fix'] ? '<div class="fx">➜ ' . esc_html( $c['fix'] ) . '</div>' : '' ) . '</td></tr>';
+						. ( $c['fix'] ? '<div class="fx">➜ ' . esc_html( $c['fix'] ) . '</div>' : '' )
+						. ( $fx && in_array( $c['status'], array( 'fail', 'warn' ), true ) ? '<div class="np"><a href="' . esc_url( self::fix_url( $c['id'] ) ) . '">🩺 Corriger avec ' . esc_html( $fx['label'] ) . '</a></div>' : '' ) . '</td></tr>';
 				}
 				echo '</table>';
 			}
@@ -507,18 +629,19 @@ if ( ! class_exists( 'MAMCOM_Dossier', false ) ) {
 				}
 			}
 			echo '</div>';
-			$todo = array_filter( $checks, function ( $c ) {
-				return 'fail' === $c['status'] || 'warn' === $c['status'];
-			} );
-			usort( $todo, function ( $a, $b ) {
-				return ( 'fail' === $b['status'] ) <=> ( 'fail' === $a['status'] );
-			} );
+			$todo = self::to_fix( $checks );
+			$fx   = self::fixer();
 			if ( $todo ) {
 				echo '<ul style="margin:0 0 10px 18px;list-style:disc">';
 				foreach ( array_slice( $todo, 0, 5 ) as $c ) {
-					echo '<li><strong>' . esc_html( $c['label'] ) . '</strong> — ' . esc_html( $c['fix'] ? $c['fix'] : $c['evidence'] ) . ( $c['link'] ? ' <a href="' . esc_url( $c['link'] ) . '">Corriger</a>' : '' ) . '</li>';
+					echo '<li><strong>' . esc_html( $c['label'] ) . '</strong> — ' . esc_html( $c['fix'] ? $c['fix'] : $c['evidence'] ) . ( $fx ? ' <a href="' . esc_url( add_query_arg( 'back', rawurlencode( $back ), self::fix_url( $c['id'] ) ) ) . '">Corriger avec ' . esc_html( $fx['label'] ) . '</a>' . ( $c['link'] ? ' · <a href="' . esc_url( $c['link'] ) . '">ou à la main</a>' : '' ) : ( $c['link'] ? ' <a href="' . esc_url( $c['link'] ) . '">Corriger</a>' : '' ) ) . '</li>';
 				}
 				echo '</ul>';
+				if ( $fx ) {
+					echo '<p style="margin:0 0 10px"><a class="button" href="' . esc_url( add_query_arg( 'back', rawurlencode( $back ), self::fix_url( 'all' ) ) ) . '">🩺 Tout corriger avec ' . esc_html( $fx['label'] ) . ' (' . count( $todo ) . ' point' . ( count( $todo ) > 1 ? 's' : '' ) . ')</a> <span class="mb-muted">L’agent propose chaque correction ; rien n’est appliqué sans votre accord, tout s’annule.</span></p>';
+				} else {
+					echo '<p class="mb-muted" style="margin:0 0 10px">💡 <a href="https://mam-com.com/my-ia-doctor/" target="_blank" rel="noopener">My IA Doctor</a> corrige ces points avec vous : accessibilité, cookies, pages obligatoires en brouillon, allégations à reformuler, réglages de vos extensions.</p>';
+				}
 			}
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mb-acts" style="margin:0">';
 			wp_nonce_field( 'mamcom_dossier' );

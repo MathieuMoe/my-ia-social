@@ -1,5 +1,10 @@
 # Journal des versions — MyIASocial
 
+## 2.10.0 — 17 décembre 2026
+
+- **Cœur commun 1.3.0** (corrections du dossier via My IA Doctor, voir My IAssistant 1.36.0).
+- **`MYIAS_Brain`** : correction `review` (`auto_publish` à 0, annulable).
+
 ## 2.9.0 — 17 décembre 2026
 
 - **Cœur commun 1.2.0** (dossier de conformité, voir My IAssistant 1.35.0).

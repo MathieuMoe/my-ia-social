@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.0
+Stable tag: 2.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,10 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 2.10.0 =
+* Dossier de conformité : chaque point non conforme ou à améliorer a un bouton « Corriger avec My IA Doctor » (et « Tout corriger ») qui ouvre une consultation préparée ; l’agent propose chaque correction, rien n’est appliqué sans votre accord, tout s’annule.
+* Correction proposée par MyIASocial : les publications créées automatiquement restent en brouillon jusqu’à votre relecture.
 
 = 2.9.0 =
 * Dossier de conformité 2026 (Vue d’ensemble) : IA (AI Act, article 50), accessibilité (European Accessibility Act), allégations environnementales (directive 2024/825), données personnelles (RGPD) et informations obligatoires du site, vérifiés par toutes vos extensions MAM-COM et rassemblés dans un dossier daté, imprimable en PDF, avec son empreinte SHA-256 et, en formule Pro, un sceau daté par MAM-COM vérifiable en ligne. Aide à la conformité fondée sur des contrôles automatiques : ni audit complet, ni avis juridique.

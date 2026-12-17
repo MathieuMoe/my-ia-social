@@ -1,6 +1,6 @@
 <?php
 /**
- * Intelligence commune MAM-COM (version 1.2.0).
+ * Intelligence commune MAM-COM (version 1.3.0).
  *
  * Les extensions MAM-COM restent séparées ; ce cœur les fait travailler ensemble :
  * - chaque extension déclare ce qu'elle sait (chiffres, signaux, faits) et ce qu'elle sait faire (actions),
@@ -132,6 +132,10 @@ class MAMCOM_Brain {
 				// Dossier de conformité : vérifications de l'extension et licence (pour le sceau).
 				'compliance' => isset( $p['compliance'] ) && is_callable( $p['compliance'] ) ? $p['compliance'] : null,
 				'licence'    => isset( $p['licence'] ) && is_callable( $p['licence'] ) ? $p['licence'] : null,
+				// Corrections automatiques des points du dossier : id du point => [ label, run(), undo( $data ) ].
+				'fixes'      => isset( $p['fixes'] ) && is_array( $p['fixes'] ) ? $p['fixes'] : array(),
+				// Assistant capable de corriger (My IA Doctor) : callable( array $checks ) → adresse d'une consultation préparée.
+				'fixer'      => isset( $p['fixer'] ) && is_callable( $p['fixer'] ) ? $p['fixer'] : null,
 			);
 		}
 		return self::$providers = $out;

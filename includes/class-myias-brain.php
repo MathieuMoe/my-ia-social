@@ -57,6 +57,20 @@ class MYIAS_Brain {
 			'version'    => MYIAS_VERSION,
 			'compliance' => array( __CLASS__, 'compliance' ),
 			'licence'    => array( __CLASS__, 'licence' ),
+			'fixes'      => array(
+				'review' => array(
+					'label' => 'Les publications créées automatiquement restent en brouillon jusqu’à votre relecture',
+					'run'   => function () {
+						$prev = (int) MYIAS_Settings::get( 'auto_publish', 0 );
+						MYIAS_Settings::update( array( 'auto_publish' => 0 ) );
+						return array( 'ok' => true, 'message' => 'Les publications créées automatiquement restent désormais en brouillon jusqu’à votre validation.', 'data' => array( 'auto_publish' => $prev ) );
+					},
+					'undo'  => function ( $data ) {
+						MYIAS_Settings::update( array( 'auto_publish' => (int) ( $data['auto_publish'] ?? 0 ) ) );
+						return array( 'ok' => true, 'message' => 'Réglage de publication automatique rétabli.' );
+					},
+				),
+			),
 			'kpis'    => array( __CLASS__, 'kpis' ),
 			'signals' => array( __CLASS__, 'signals' ),
 			'actions' => array(

@@ -39,4 +39,4 @@ if ( ! function_exists( 'mamcom_brain_offer' ) ) {
 	);
 }
 
-mamcom_brain_offer( '1.2.0', __DIR__ . '/brain.php' );
+mamcom_brain_offer( '1.3.0', __DIR__ . '/brain.php' );
