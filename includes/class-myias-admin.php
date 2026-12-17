@@ -970,7 +970,7 @@ class MYIAS_Admin {
 			$cool = MYIAS_AI::cooling( $id );
 			$state = MYIAS_AI::ready( $id ) ? ( $cool ? '<span class="myias-tag is-moyen">en pause (quota) jusqu’à ' . esc_html( wp_date( 'H:i', (int) $cool ) ) . '</span>' : '<span class="myias-tag is-fort">prête</span>' ) : '<span class="myias-tag">clé à saisir</span>';
 			echo '<li class="myias-ai' . ( $on ? ' is-on' : '' ) . '" data-id="' . esc_attr( $id ) . '"><div class="myias-ai-head"><span class="myias-ai-rank"></span><label class="myias-check"><input type="checkbox" class="myias-ai-use" name="ai_use[]" value="' . esc_attr( $id ) . '"' . checked( $on, true, false ) . '> <b>' . esc_html( $pr['label'] ) . '</b>' . ( ! empty( $pr['free'] ) ? ' <span class="myias-tag is-fort">gratuit</span>' : '' ) . '</label> ' . $state . '<span class="myias-ai-move"><button type="button" class="button-link" data-move="-1" aria-label="Monter">▲</button><button type="button" class="button-link" data-move="1" aria-label="Descendre">▼</button></span><input type="hidden" class="myias-ai-order" name="ai_order[' . esc_attr( $id ) . ']" value="' . esc_attr( false === $pos ? '99' : (string) ( $pos + 1 ) ) . '"></div><div class="myias-ai-body">'; // phpcs:ignore WordPress.Security.EscapeOutput
-			if ( 'wpai' !== $pr['type'] ) {
+			if ( ! in_array( $pr['type'], array( 'wpai', 'mamcom' ), true ) ) {
 				if ( 'custom' === $id ) {
 					echo '<input type="url" name="custom_base" value="' . esc_attr( (string) $s['custom_base'] ) . '" placeholder="https://mon-serveur/v1">';
 				}
