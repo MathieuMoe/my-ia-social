@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.12.1 — 17 décembre 2026
+
+- MAM-COM IA passe par https://licences.mam-com.com/v1 (au lieu de myia.mam-com.com).
+
 ## 2.12.0 — 17 décembre 2026
 
 - Nouvelle IA « MAM-COM IA (incluse) » : fonctionne sans aucune clé à créer (licence active, ou jeton gratuit du site obtenu automatiquement), via myia.mam-com.com qui relaie vers plusieurs IA et passe à la suivante en cas de quota ou de panne. Ajoutée une fois à l’ordre des IA : en premier si aucune autre IA n’a de clé, sinon en dernier recours. Les messages ne sont pas conservés par MAM-COM.

@@ -125,7 +125,7 @@ class MYIAS_AI {
 	// @direct-start
 	/** Adresse de MAM-COM IA (modifiable par le filtre mamcom_ai_base, ex. pour un serveur de test). */
 	public static function mamcom_base() {
-		return rtrim( (string) apply_filters( 'mamcom_ai_base', 'https://myia.mam-com.com/v1' ), '/' );
+		return rtrim( (string) apply_filters( 'mamcom_ai_base', 'https://licences.mam-com.com/v1' ), '/' );
 	}
 
 	/** Clé pour MAM-COM IA : la licence si elle est active, sinon le jeton gratuit du site (commun aux extensions MAM-COM). */

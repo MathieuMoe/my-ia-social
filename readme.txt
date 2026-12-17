@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.12.0
+Stable tag: 2.12.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,9 +69,12 @@ Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistr�
 
 == Services externes ==
 
-* MAM-COM IA (myia.mam-com.com), si elle est cochée dans les IA : les messages envoyés à l’IA, l’adresse du site et la clé de licence (ou un jeton propre au site). Les messages sont relayés au fournisseur d’IA de MAM-COM le temps de la réponse, sans être conservés ; seul un compteur de demandes par jour est gardé.
+* MAM-COM IA (licences.mam-com.com/v1), si elle est cochée dans les IA : les messages envoyés à l’IA, l’adresse du site et la clé de licence (ou un jeton propre au site). Les messages sont relayés au fournisseur d’IA de MAM-COM le temps de la réponse, sans être conservés ; seul un compteur de demandes par jour est gardé.
 
 == Changelog ==
+
+= 2.12.1 =
+* MAM-COM IA passe par https://licences.mam-com.com/v1 (au lieu de myia.mam-com.com).
 
 = 2.12.0 =
 * Nouvelle IA « MAM-COM IA (incluse) » : fonctionne sans aucune clé à créer (licence active, ou jeton gratuit du site obtenu automatiquement), via myia.mam-com.com qui relaie vers plusieurs IA et passe à la suivante en cas de quota ou de panne. Ajoutée une fois à l’ordre des IA : en premier si aucune autre IA n’a de clé, sinon en dernier recours. Les messages ne sont pas conservés par MAM-COM.
