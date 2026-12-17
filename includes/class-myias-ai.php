@@ -1,6 +1,6 @@
 <?php
 /**
- * Fournisseurs d'IA : Gemini, Claude (Anthropic), ChatGPT (OpenAI), Llama via Groq, Mistral, OpenRouter
+ * Fournisseurs d'IA : Gemini, Claude (Anthropic), ChatGPT (OpenAI), Groq, Z.ai (GLM), Mistral, OpenRouter
  * et toute API compatible OpenAI (Ollama, LM Studio…). Avec IA de secours automatique.
  */
 if ( ! defined( 'ABSPATH' ) ) {
@@ -25,6 +25,11 @@ class MYIAS_AI {
 				'model' => 'openai/gpt-oss-120b', 'models' => array( 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b' ),
 				'key_url' => 'https://console.groq.com/keys', 'note' => 'Offre gratuite limitée en nombre de requêtes, très rapide. Idéal aussi en secours. (Groq a retiré Llama 3 en août 2026.)',
 			),
+			'zai'        => array(
+				'label' => 'Z.ai (GLM)', 'type' => 'openai', 'free' => true, 'base' => 'https://api.z.ai/api/paas/v4',
+				'model' => 'glm-4.7-flash', 'models' => array( 'glm-4.7-flash', 'glm-4.5-flash' ),
+				'key_url' => 'https://z.ai/manage-apikey/apikey-list', 'note' => 'IA chinoise (Zhipu). Modèles « Flash » gratuits sans carte bancaire, environ 1 requête par seconde. Très bon en relais.',
+			),
 			'anthropic'  => array(
 				'label' => 'Claude (Anthropic)', 'type' => 'anthropic', 'free' => false,
 				'model' => 'claude-haiku-5-5', 'models' => array( 'claude-haiku-5-5', 'claude-sonnet-5-5' ),
@@ -36,14 +41,14 @@ class MYIAS_AI {
 				'key_url' => 'https://platform.openai.com/api-keys', 'note' => 'Payant à l’usage. Les « mini » et « nano » sont les plus économiques.',
 			),
 			'mistral'    => array(
-				'label' => 'Mistral AI', 'type' => 'openai', 'free' => true, 'base' => 'https://api.mistral.ai/v1',
+				'label' => 'Mistral AI', 'type' => 'openai', 'free' => false, 'base' => 'https://api.mistral.ai/v1',
 				'model' => 'mistral-small-latest', 'models' => array( 'mistral-small-latest', 'mistral-large-latest' ),
-				'key_url' => 'https://console.mistral.ai/api-keys', 'note' => 'IA française. Offre d’essai gratuite (conditions sur console.mistral.ai).',
+				'key_url' => 'https://console.mistral.ai/api-keys', 'note' => 'IA française. Son API est payante à l’usage : activer « API Pay-as-you-go » sur admin.mistral.ai (avec un plafond de dépense).',
 			),
 			'openrouter' => array(
 				'label' => 'OpenRouter (des centaines de modèles)', 'type' => 'openai', 'free' => true, 'base' => 'https://openrouter.ai/api/v1',
-				'model' => 'openrouter/auto', 'models' => array( 'openrouter/auto' ),
-				'key_url' => 'https://openrouter.ai/keys', 'note' => 'Une seule clé pour Llama, Claude, GPT, Mistral… Certains modèles « :free » sont gratuits.',
+				'model' => 'openrouter/free', 'models' => array( 'openrouter/free', 'openrouter/auto' ),
+				'key_url' => 'https://openrouter.ai/keys', 'note' => 'Gratuit par défaut (openrouter/free : DeepSeek, Qwen, GLM, Kimi… en version gratuite), 50 requêtes par jour sans carte. « openrouter/auto » choisit un modèle payant.',
 			),
 			'custom'     => array(
 				'label' => 'Autre (compatible OpenAI)', 'type' => 'openai', 'free' => true, 'base' => '',

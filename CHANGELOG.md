@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.11.0 — 17 décembre 2026
+
+- Nouvelle IA gratuite Z.ai (GLM-4.7-Flash, sans carte bancaire) ; OpenRouter utilise par défaut ses modèles gratuits (openrouter/free : DeepSeek, Qwen, GLM, Kimi…) ; Mistral n'est plus présenté comme gratuit (son API demande « API Pay-as-you-go »).
+
 ## 2.10.0 — 17 décembre 2026
 
 - **Cœur commun 1.3.0** (corrections du dossier via My IA Doctor, voir My IAssistant 1.36.0).

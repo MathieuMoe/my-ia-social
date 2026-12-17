@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.10.0
+Stable tag: 2.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,7 +45,7 @@ Facebook, Instagram, Threads, LinkedIn, Google, YouTube, Pinterest, X et TikTok 
 * Gratuite : 3 comptes connectés, 40 rédactions IA par mois, calendrier, file d’attente, liens suivis et clics.
 * Pro (clé de licence sur https://licences.mam-com.com) : comptes et rédactions illimités, conseiller IA, statistiques des réseaux, ventes et retour sur investissement, campagnes, brouillons automatiques à la publication d’un article ou d’un produit, recyclage des meilleures publications, rapport hebdomadaire.
 
-**IA** : Google Gemini, Groq ou Mistral (offres gratuites possibles), ChatGPT (OpenAI), Claude (Anthropic) ou toute API compatible OpenAI, avec modèles de secours. Les clés restent sur votre serveur, chiffrées.
+**IA** : Google Gemini, Groq, Z.ai (GLM) ou OpenRouter (offres gratuites possibles), Mistral, ChatGPT (OpenAI), Claude (Anthropic) ou toute API compatible OpenAI, avec modèles de secours. Les clés restent sur votre serveur, chiffrées.
 
 == Installation ==
 
@@ -68,6 +68,9 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 2.11.0 =
+* Nouvelle IA gratuite Z.ai (GLM-4.7-Flash, sans carte bancaire) ; OpenRouter utilise par défaut ses modèles gratuits (openrouter/free) ; Mistral n'est plus présenté comme gratuit (son API demande « API Pay-as-you-go »).
 
 = 2.10.0 =
 * Dossier de conformité : chaque point non conforme ou à améliorer a un bouton « Corriger avec My IA Doctor » (et « Tout corriger ») qui ouvre une consultation préparée ; l’agent propose chaque correction, rien n’est appliqué sans votre accord, tout s’annule.

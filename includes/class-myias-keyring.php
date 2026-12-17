@@ -7,7 +7,7 @@
  * - filtre  « mamcom_ai_keyring »     : chaque extension ajoute ses clés (déchiffrées en mémoire, jamais affichées) ;
  * - action  « mamcom_ai_keyring_set » : ( extension cible, fournisseur, données ) — l'extension cible enregistre la clé
  *   avec son propre chiffrement.
- * Identifiants de fournisseurs communs : gemini, groq, anthropic, openai, mistral, openrouter, custom.
+ * Identifiants de fournisseurs communs : gemini, groq, zai, anthropic, openai, mistral, openrouter, custom.
  * Rien n'est copié sans un clic d'un administrateur ; les clés restent masquées (4 derniers caractères).
  */
 if ( ! defined( 'ABSPATH' ) ) {
@@ -210,7 +210,7 @@ class MYIAS_Keyring {
 				$any = true;
 			}
 		}
-		$names = array( 'gemini' => 'Google Gemini', 'groq' => 'Groq', 'anthropic' => 'Claude (Anthropic)', 'openai' => 'ChatGPT (OpenAI)', 'mistral' => 'Mistral AI', 'openrouter' => 'OpenRouter', 'custom' => 'Autre (compatible OpenAI)' );
+		$names = array( 'gemini' => 'Google Gemini', 'groq' => 'Groq', 'zai' => 'Z.ai (GLM)', 'anthropic' => 'Claude (Anthropic)', 'openai' => 'ChatGPT (OpenAI)', 'mistral' => 'Mistral AI', 'openrouter' => 'OpenRouter', 'custom' => 'Autre (compatible OpenAI)' );
 		$u     = 'mamkr-' . self::SLUG;
 		echo '<div class="mamcom-keyring" id="' . esc_attr( $u ) . '" style="border:1px solid #c7d2fe;background:#eef2ff;border-radius:12px;padding:12px 16px;margin:12px 0">';
 		echo '<strong>🔑 Clés partagées avec vos extensions MAM-COM</strong>';
