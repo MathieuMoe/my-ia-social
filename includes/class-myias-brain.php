@@ -54,6 +54,9 @@ class MYIAS_Brain {
 			'url'     => MYIAS_Admin::url( 'dashboard' ),
 			'overview' => MYIAS_Admin::url( 'ensemble' ),
 			'pro'     => MYIAS_Plan::pro(),
+			'version'    => MYIAS_VERSION,
+			'compliance' => array( __CLASS__, 'compliance' ),
+			'licence'    => array( __CLASS__, 'licence' ),
 			'kpis'    => array( __CLASS__, 'kpis' ),
 			'signals' => array( __CLASS__, 'signals' ),
 			'actions' => array(
@@ -66,6 +69,41 @@ class MYIAS_Brain {
 			),
 		);
 		return $p;
+	}
+
+	public static function licence() {
+		if ( ! class_exists( 'MYIAS_License' ) || ! MYIAS_License::is_valid() ) {
+			return null;
+		}
+		return array( 'key' => MYIAS_License::key(), 'product' => MYIAS_License::PRODUCT, 'server' => MYIAS_License::server() );
+	}
+
+	/** Vérifications pour le dossier de conformité MAM-COM. */
+	public static function compliance( $fresh = false ) {
+		global $wpdb;
+		$auto  = (bool) MYIAS_Settings::get( 'auto_publish', 0 ) && ( MYIAS_Settings::get( 'auto_draft_post', 1 ) || MYIAS_Settings::get( 'auto_draft_product', 1 ) );
+		$ai    = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . MYIAS_DB::t( 'posts' ) . " WHERE ai = 1 AND status = 'published' AND created_at >= %s", gmdate( 'Y-m-d H:i:s', time() - 90 * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB
+		$out   = array();
+		$out[] = array(
+			'area'     => 'ai_act',
+			'id'       => 'review',
+			'label'    => 'Publications rédigées avec l’IA relues par une personne',
+			'status'   => $auto ? 'warn' : 'ok',
+			'evidence' => $ai . ' publication(s) rédigée(s) avec l’IA en 90 jours. ' . ( $auto ? 'Les publications créées automatiquement pour les nouveaux articles et produits partent dans la file sans relecture.' : 'Les publications préparées par l’IA restent en brouillon jusqu’à validation par une personne.' ),
+			'fix'      => $auto ? 'Dans Publication et suivi, décochez « Les mettre directement dans la file » : une relecture humaine sous votre responsabilité éditoriale vous sort des cas où l’AI Act exige de signaler un texte généré par IA.' : '',
+			'link'     => MYIAS_Admin::url( 'publishing' ),
+		);
+		$guard = class_exists( 'MYIAE_Claims' );
+		$out[] = array(
+			'area'     => 'green',
+			'id'       => 'guard',
+			'label'    => 'Allégations environnementales contrôlées avant publication sur les réseaux',
+			'status'   => $guard ? 'ok' : 'warn',
+			'evidence' => $guard ? 'MyIAEcolo arrête toute publication qui contient une allégation interdite (« neutre en carbone », « 100 % vert »…).' : 'Aucun contrôle automatique des allégations environnementales dans les publications.',
+			'fix'      => $guard ? '' : 'Relisez chaque publication qui parle d’environnement, ou installez MyIAEcolo qui bloque les allégations interdites avant l’envoi.',
+			'link'     => $guard ? '' : 'https://mam-com.com/myiaecolo/',
+		);
+		return $out;
 	}
 
 	/** Ventes venues des réseaux sur la période : commande => montant. */

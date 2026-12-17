@@ -1,5 +1,10 @@
 # Journal des versions — MyIASocial
 
+## 2.9.0 — 17 décembre 2026
+
+- **Cœur commun 1.2.0** (dossier de conformité, voir My IAssistant 1.35.0).
+- **`MYIAS_Brain::compliance()`** : relecture humaine (`auto_publish` et brouillons automatiques ; publications `ai = 1` publiées en 90 jours), garde-fou des allégations environnementales (MyIAEcolo) ; `MYIAS_Brain::licence()`.
+
 ## 2.8.0 — 17 décembre 2026
 
 - **Cœur commun 1.1.0** (`includes/mamcom-brain/`) : chiffres où une baisse est un progrès, adresse `overview`, bilan unique du lundi (`mamcom_brain_weekly`).

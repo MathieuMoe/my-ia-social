@@ -1,6 +1,6 @@
 <?php
 /**
- * Intelligence commune MAM-COM (version 1.0.0).
+ * Intelligence commune MAM-COM (version 1.2.0).
  *
  * Les extensions MAM-COM restent séparées ; ce cœur les fait travailler ensemble :
  * - chaque extension déclare ce qu'elle sait (chiffres, signaux, faits) et ce qu'elle sait faire (actions),
@@ -10,7 +10,8 @@
  * - les faits de l'entreprise déclarés par plusieurs extensions sont comparés (contradictions signalées) ;
  * - l'écran « Vue d'ensemble » est le même dans chaque extension.
  *
- * Rien ne part ni ne change sans un clic d'un administrateur. Aucune donnée ne quitte le site.
+ * Rien ne part ni ne change sans un clic d'un administrateur. Aucune donnée ne quitte le site, sauf
+ * l'empreinte du dossier de conformité quand l'administrateur demande son sceau (dossier.php).
  *
  * Déclaration d'une extension (exemple) :
  *   add_filter( 'mamcom_brain_providers', function ( $p ) {
@@ -21,6 +22,8 @@
  *           'signals' => function ( $days ) { return array( array( 'kind' => 'demand', 'title' => '…', 'count' => 3 ) ); },
  *           'facts'   => function () { return array( array( 'key' => 'phone', 'label' => 'Téléphone', 'value' => '…' ) ); },
  *           'actions' => array( 'social_draft' => array( 'label' => 'Préparer une publication', 'kinds' => array( 'demand' ), 'run' => function ( $signal ) { return array( 'ok' => true, 'message' => '…', 'link' => '…' ); } ) ),
+ *           'compliance' => function ( $fresh ) { return array( array( 'area' => 'ai_act', 'id' => 'disclose', 'label' => '…', 'status' => 'ok', 'evidence' => '…', 'fix' => '…', 'link' => '…' ) ); },
+ *           'licence' => function () { return array( 'key' => '…', 'product' => 'myiasocial', 'server' => '…' ); },
  *       );
  *       return $p;
  *   } );
@@ -93,6 +96,8 @@ class MAMCOM_Brain {
 		add_action( 'admin_post_mamcom_brain_run', array( __CLASS__, 'handle_run' ) );
 		add_action( 'admin_post_mamcom_brain_dismiss', array( __CLASS__, 'handle_dismiss' ) );
 		add_action( 'admin_post_mamcom_brain_mail', array( __CLASS__, 'handle_mail' ) );
+		require_once __DIR__ . '/dossier.php';
+		MAMCOM_Dossier::boot();
 		add_action( self::WEEKLY, array( __CLASS__, 'weekly' ) );
 		add_action( 'init', array( __CLASS__, 'schedule' ) );
 		do_action( 'mamcom_brain_loaded', self::$version );
@@ -123,6 +128,10 @@ class MAMCOM_Brain {
 				'signals' => isset( $p['signals'] ) && is_callable( $p['signals'] ) ? $p['signals'] : null,
 				'facts'   => isset( $p['facts'] ) && is_callable( $p['facts'] ) ? $p['facts'] : null,
 				'actions' => isset( $p['actions'] ) && is_array( $p['actions'] ) ? $p['actions'] : array(),
+				'version' => isset( $p['version'] ) ? (string) $p['version'] : '',
+				// Dossier de conformité : vérifications de l'extension et licence (pour le sceau).
+				'compliance' => isset( $p['compliance'] ) && is_callable( $p['compliance'] ) ? $p['compliance'] : null,
+				'licence'    => isset( $p['licence'] ) && is_callable( $p['licence'] ) ? $p['licence'] : null,
 			);
 		}
 		return self::$providers = $out;
@@ -451,6 +460,12 @@ class MAMCOM_Brain {
 		if ( $conf ) {
 			$h .= '<p style="margin:0 0 12px">⚠️ ' . count( $conf ) . ' information' . ( count( $conf ) > 1 ? 's diffèrent' : ' diffère' ) . ' d’un outil à l’autre : à harmoniser pour que vos clients lisent partout la même chose.</p>';
 		}
+		if ( class_exists( 'MAMCOM_Dossier' ) ) {
+			$cs = MAMCOM_Dossier::summary( MAMCOM_Dossier::checks( false ) );
+			if ( $cs['fail'] ) {
+				$h .= '<p style="margin:0 0 12px">⚖️ Dossier de conformité : ' . (int) $cs['fail'] . ' point' . ( $cs['fail'] > 1 ? 's' : '' ) . ' non conforme' . ( $cs['fail'] > 1 ? 's' : '' ) . ' (IA, accessibilité, allégations environnementales, données personnelles). Le détail et la correction sont dans la Vue d’ensemble.</p>';
+			}
+		}
 		$done = array_filter( (array) self::state()['done'], function ( $d ) {
 			return (int) $d['t'] > time() - 7 * DAY_IN_SECONDS;
 		} );
@@ -729,6 +744,9 @@ class MAMCOM_Brain_UI {
 				echo '<tr><td class="mb-muted" style="white-space:nowrap">' . esc_html( wp_date( 'j M', (int) $d['t'] ) ) . '</td><td>' . esc_html( $d['action'] ) . ' : ' . esc_html( $d['title'] ) . '</td><td>' . ( $d['link'] ? '<a href="' . esc_url( $d['link'] ) . '">Voir</a>' : '' ) . '</td></tr>';
 			}
 			echo '</table></div>';
+		}
+		if ( class_exists( 'MAMCOM_Dossier' ) ) {
+			MAMCOM_Dossier::card( $back );
 		}
 		$ms = MAMCOM_Brain::mail_settings();
 		echo '<div class="mb-card"><h3>Bilan du lundi</h3><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mb-acts" style="margin:0">';

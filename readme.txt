@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.8.0
+Stable tag: 2.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,10 @@ Non. Lors de la connexion d’un réseau, le relais échange le code d’autoris
 Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistrée). L’attribution d’une vente utilise un cookie propre au site (30 jours par défaut, réglable).
 
 == Changelog ==
+
+= 2.9.0 =
+* Dossier de conformité 2026 (Vue d’ensemble) : IA (AI Act, article 50), accessibilité (European Accessibility Act), allégations environnementales (directive 2024/825), données personnelles (RGPD) et informations obligatoires du site, vérifiés par toutes vos extensions MAM-COM et rassemblés dans un dossier daté, imprimable en PDF, avec son empreinte SHA-256 et, en formule Pro, un sceau daté par MAM-COM vérifiable en ligne. Aide à la conformité fondée sur des contrôles automatiques : ni audit complet, ni avis juridique.
+* Vérifications propres à MyIASocial : relecture humaine des publications rédigées avec l’IA, contrôle des allégations environnementales avant publication.
 
 = 2.8.0 =
 * Vue d’ensemble : une baisse mesurée de l’empreinte du site par MyIAEcolo devient une publication sobre préparée en un clic, avec le chiffre vérifié tel quel. Avec MyIAEcolo installé, une publication qui contient une allégation environnementale interdite (« neutre en carbone »…) est arrêtée avant l’envoi.
