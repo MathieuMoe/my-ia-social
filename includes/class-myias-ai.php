@@ -358,6 +358,8 @@ class MYIAS_AI {
 				self::cool( $id, ! empty( $data['retry'] ) ? (int) $data['retry'] : ( $daily ? HOUR_IN_SECONDS : 60 ), 'quota' );
 			} elseif ( 'myias_auth' === $code ) {
 				self::cool( $id, 10 * MINUTE_IN_SECONDS, 'auth' );
+			} elseif ( 'myias_plan' === $code ) {
+				self::cool( $id, HOUR_IN_SECONDS, 'plan' );
 			} elseif ( 'myias_busy' === $code ) {
 				self::cool( $id, 2 * MINUTE_IN_SECONDS, 'busy' );
 			}
@@ -405,16 +407,21 @@ class MYIAS_AI {
 			$msg = $json['message'];
 		}
 		$text = $label . ' : ' . ( $msg ? $msg : 'erreur HTTP ' . $code );
-		if ( 429 === (int) $code || preg_match( '/quota|rate.?limit|resource.?exhausted|insufficient.?(balance|credit)|credit balance is too low/i', $msg ) ) {
-			return new WP_Error( 'myias_quota', $text, array( 'retry' => self::retry_delay( $msg, $json ) ) );
+		// Plus de crédit ou API non activée sur le compte (OpenAI sans crédit, Mistral sans « Pay-as-you-go »…).
+		if ( 402 === (int) $code || preg_match( '/no credits|insufficient.?(quota|balance|credit)|credit balance is too low|billing|subscription|payment required|no active plan/i', $msg ) ) {
+			return new WP_Error( 'myias_plan', $text );
 		}
 		if ( in_array( (int) $code, array( 401, 403 ), true ) || preg_match( '/invalid.{0,10}(api.?key|x-api-key)|api key not valid|unauthorized|permission denied/i', $msg ) ) {
 			return new WP_Error( 'myias_auth', $text );
 		}
-		if ( in_array( $code, array( 500, 502, 503, 504, 529 ), true ) || preg_match( '/overloaded|high demand|unavailable|try again later/i', $msg ) ) {
+		// Surcharge passagère, même renvoyée en 429 (ex. offre gratuite de Z.ai très demandée).
+		if ( in_array( (int) $code, array( 500, 502, 503, 504, 529 ), true ) || preg_match( '/overloaded|high demand|unavailable|try again later/i', $msg ) ) {
 			return new WP_Error( 'myias_busy', $text );
 		}
-		if ( 404 === $code || preg_match( '/does not exist|not found|decommissioned|no longer supported|deprecated/i', $msg ) ) {
+		if ( 429 === (int) $code || preg_match( '/quota|rate.?limit|resource.?exhausted/i', $msg ) ) {
+			return new WP_Error( 'myias_quota', $text, array( 'retry' => self::retry_delay( $msg, $json ) ) );
+		}
+		if ( 404 === (int) $code || preg_match( '/does not exist|not found|decommissioned|no longer supported|deprecated/i', $msg ) ) {
 			return new WP_Error( 'myias_model', $text );
 		}
 		return new WP_Error( 'myias_api', $text );
@@ -528,6 +535,9 @@ class MYIAS_AI {
 		} else {
 			$body['max_tokens']  = self::max_tokens();
 			$body['temperature'] = (float) MYIAS_Settings::get( 'temperature', 0.5 );
+		}
+		if ( 'zai' === $id ) {
+			$body['thinking'] = array( 'type' => 'disabled' );
 		}
 		$res = wp_remote_post( $base . '/chat/completions', array(
 			'timeout' => 30,

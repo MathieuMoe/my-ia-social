@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.11.1 — 17 décembre 2026
+
+- Erreurs d'IA mieux reconnues : « plus de crédit » (OpenAI) et « API non activée » (Mistral) mettent l'IA en pause 1 h avec un message clair ; une clé invalide est signalée comme telle ; une surcharge passagère (Z.ai gratuit) n'est plus prise pour un quota. Z.ai répond sans phase de réflexion, donc plus vite.
+
 ## 2.11.0 — 17 décembre 2026
 
 - Nouvelle IA gratuite Z.ai (GLM-4.7-Flash, sans carte bancaire) ; OpenRouter utilise par défaut ses modèles gratuits (openrouter/free : DeepSeek, Qwen, GLM, Kimi…) ; Mistral n'est plus présenté comme gratuit (son API demande « API Pay-as-you-go »).
