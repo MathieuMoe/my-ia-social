@@ -76,9 +76,15 @@ class MYIAS_Brain {
 			'actions' => array(
 				'draft' => array(
 					'label' => 'Préparer une publication',
-					'kinds' => array( 'demand', 'objection', 'question', 'product_push', 'product_hot', 'eco_win' ),
+					'kinds' => array( 'demand', 'objection', 'question', 'product_push', 'product_hot', 'eco_win', 'ai_query' ),
 					'desc'  => 'L’IA de MyIASocial rédige une publication par réseau connecté, enregistrée en brouillon : vous la relisez et la programmez.',
 					'run'   => array( __CLASS__, 'draft' ),
+				),
+				'geo_track' => array(
+					'label' => 'Suivre cette question dans les IA',
+					'kinds' => array( 'ai_query' ),
+					'desc'  => 'MyIASocial pose cette question chaque semaine à ChatGPT, Gemini ou Claude et vous dit si votre marque est citée, à quel rang, et qui l’est à votre place.',
+					'run'   => array( __CLASS__, 'geo_track' ),
 				),
 			),
 		);
@@ -150,8 +156,9 @@ class MYIAS_Brain {
 	/** Questions posées en commentaire sur les réseaux, encore sans réponse (messagerie, Pro). */
 	public static function signals( $days ) {
 		global $wpdb;
+		$geo = self::geo_absent();
 		if ( ! MYIAS_Plan::can( 'inbox' ) || ! class_exists( 'MYIAS_Inbox' ) ) {
-			return array();
+			return $geo;
 		}
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, network, author, text FROM ' . MYIAS_DB::t( 'messages' ) . " WHERE category = 'question' AND known = 0 AND status = 'new' AND at >= %s ORDER BY at DESC LIMIT 30", gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		$out  = array();
@@ -171,7 +178,68 @@ class MYIAS_Brain {
 				'data'   => array( 'text' => $txt, 'network' => $r['network'] ),
 			);
 		}
+		return array_merge( $out, $geo );
+	}
+
+	/** Questions où, au dernier test (moins de 15 jours), aucune IA ne cite la marque : à transmettre aux autres outils. */
+	public static function geo_absent() {
+		if ( ! class_exists( 'MYIAS_GEO' ) || ! MYIAS_Plan::can( 'geo' ) ) {
+			return array();
+		}
+		$rows = MYIAS_GEO::rows();
+		if ( ! $rows || strtotime( (string) ( $rows[0]['created_at'] ?? '' ) . ' UTC' ) < time() - 15 * DAY_IN_SECONDS ) {
+			return array();
+		}
+		$q = array();
+		foreach ( $rows as $r ) {
+			$k = (string) $r['question'];
+			if ( ! isset( $q[ $k ] ) ) {
+				$q[ $k ] = array( 'cited' => 0, 'engines' => 0, 'rivals' => array() );
+			}
+			++$q[ $k ]['engines'];
+			$q[ $k ]['cited'] += (int) $r['mentioned'];
+			$q[ $k ]['rivals'] = array_merge( $q[ $k ]['rivals'], (array) $r['competitors'], (array) $r['others'] );
+		}
+		$out = array();
+		foreach ( $q as $question => $x ) {
+			if ( $x['cited'] || count( $out ) >= 3 ) {
+				continue;
+			}
+			$riv   = array_slice( array_values( array_unique( array_filter( array_map( 'trim', $x['rivals'] ) ) ) ), 0, 5 );
+			$out[] = array(
+				'kind'   => 'ai_absent',
+				'key'    => 'geo|' . md5( $question ),
+				'title'  => 'Les IA ne vous citent pas pour « ' . mb_strimwidth( $question, 0, 120, '…' ) . ' »',
+				'detail' => 'Testé auprès de ' . (int) $x['engines'] . ' IA' . ( $riv ? ' ; recommandés à votre place : ' . implode( ', ', $riv ) : '' ) . '. Une page claire qui répond à cette question est la première chose que les IA vont chercher.',
+				'count'  => (int) $x['engines'],
+				'link'   => MYIAS_Admin::url( 'geo' ),
+				'data'   => array( 'query' => $question, 'rivals' => $riv ),
+			);
+		}
 		return $out;
+	}
+
+	/** Ajoute une question citée par Bing/Copilot au test hebdomadaire de Visibilité IA. */
+	public static function geo_track( array $s ) {
+		if ( ! class_exists( 'MYIAS_GEO' ) || ! MYIAS_Plan::can( 'geo' ) ) {
+			return array( 'ok' => false, 'message' => 'Le suivi de la visibilité dans les IA fait partie de MyIASocial Pro.', 'link' => MYIAS_Admin::url( 'geo' ) );
+		}
+		$q    = trim( sanitize_text_field( (string) ( $s['data']['query'] ?? '' ) ) );
+		$have = MYIAS_GEO::questions();
+		if ( '' === $q ) {
+			return array( 'ok' => false, 'message' => 'Question vide.' );
+		}
+		foreach ( $have as $h ) {
+			if ( mb_strtolower( $h ) === mb_strtolower( $q ) ) {
+				return array( 'ok' => true, 'message' => 'Cette question est déjà suivie chaque semaine.', 'link' => MYIAS_Admin::url( 'geo' ) );
+			}
+		}
+		if ( count( $have ) >= MYIAS_GEO::QUESTIONS ) {
+			return array( 'ok' => false, 'message' => 'Déjà ' . MYIAS_GEO::QUESTIONS . ' questions suivies : retirez-en une dans Visibilité IA pour ajouter « ' . $q . ' ».', 'link' => MYIAS_Admin::url( 'geo' ) );
+		}
+		$have[] = mb_substr( $q, 0, 200 );
+		MYIAS_Settings::update( array( 'geo_questions' => implode( "\n", $have ) ) );
+		return array( 'ok' => true, 'message' => '« ' . $q . ' » sera posée chaque semaine à vos IA : vous verrez si votre marque est citée et qui l’est à votre place.', 'link' => MYIAS_Admin::url( 'geo' ) );
 	}
 
 	/** Sujet de la publication selon le signal reçu d'une autre extension. */
@@ -187,6 +255,9 @@ class MYIAS_Brain {
 				return 'Question fréquente de nos clients : « ' . $text . ' ». Écrire une publication utile qui y répond, uniquement avec des faits vrais de la marque ; s’il manque une information, inviter à nous contacter.';
 			case 'eco_win':
 				return 'Résultat mesuré à partager : « ' . $text . ' »' . ( ! empty( $d['source'] ) ? ' (' . $d['source'] . ')' : '' ) . '. Écrire une publication sobre qui présente ce chiffre tel quel, avec sa méthode et sa date, et ce que nous avons fait pour y arriver. Interdit : « vert », « écologique », « neutre en carbone », « zéro émission », « respectueux de la planète » ou toute promesse générale ; ne pas arrondir ni extrapoler le chiffre.';
+			case 'ai_query':
+				$q = isset( $d['query'] ) ? (string) $d['query'] : $text;
+				return 'Les assistants IA (Copilot, Bing) citent déjà notre site quand on leur demande « ' . $q . ' ». Écrire une publication utile et précise sur ce sujet, qui renvoie vers notre page : chiffres exacts, conseils concrets, uniquement des faits vrais de la marque. Pas de superlatifs invérifiables.';
 			default:
 				return $text;
 		}

@@ -1,5 +1,11 @@
 # Journal des versions — MyIASocial
 
+## 2.13.0 — 19 décembre 2026
+
+- Visibilité IA (Pro) : les questions où aucune IA ne cite votre marque au dernier test partent dans la Vue d’ensemble MAM-COM, avec les noms recommandés à votre place ; My IAssistant propose d’en faire une page.
+- Les sujets pour lesquels Copilot et Bing citent déjà le site deviennent des missions : « Préparer une publication » ou « Suivre cette question dans les IA » (test hebdomadaire).
+- Cœur commun MAM-COM 1.4.1 : visibilité dans les IA (Google, Bing, assistants) partagée entre les extensions.
+
 ## 2.12.1 — 17 décembre 2026
 
 - MAM-COM IA passe par https://licences.mam-com.com/v1 (au lieu de myia.mam-com.com).

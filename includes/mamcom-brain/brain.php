@@ -1,6 +1,6 @@
 <?php
 /**
- * Intelligence commune MAM-COM (version 1.3.0).
+ * Intelligence commune MAM-COM (version 1.4.1).
  *
  * Les extensions MAM-COM restent séparées ; ce cœur les fait travailler ensemble :
  * - chaque extension déclare ce qu'elle sait (chiffres, signaux, faits) et ce qu'elle sait faire (actions),
@@ -58,6 +58,13 @@ class MAMCOM_Brain {
 			'seo_gap'          => array( 'Recherche sans page', 2, '🔎' ),
 			'eco_heavy'        => array( 'Page lourde', 1, '🌱' ),
 			'eco_win'          => array( 'Progrès vérifié à faire connaître', 1, '✅' ),
+			'ai_lost'          => array( 'Page plus citée par les IA', 3, '🔻' ),
+			'ai_seen_no_click' => array( 'Vue par les IA, peu visitée', 2, '👀' ),
+			'ai_query'         => array( 'Sujet pour lequel les IA vous citent', 1, '🤖' ),
+			'ai_unreadable'    => array( 'Site mal lu par les IA', 4, '🤖' ),
+			'product_gap'      => array( 'Fiche produit incomplète pour les IA', 2, '🏷️' ),
+			'bot_waste'        => array( 'Robots d’entraînement qui consomment', 1, '🕷️' ),
+			'ai_absent'        => array( 'Question où les IA en citent d’autres', 2, '🎯' ),
 		);
 	}
 
@@ -68,19 +75,19 @@ class MAMCOM_Brain {
 				'label' => 'My IAssistant',
 				'pitch' => 'l’assistant de vente IA du site : il répond aux visiteurs, vend, et repère ce qu’ils demandent sans le trouver.',
 				'url'   => 'https://mam-com.com/my-iassistant/',
-				'kinds' => array( 'comment_question', 'incident' ),
+				'kinds' => array( 'comment_question', 'incident', 'ai_seen_no_click', 'product_gap', 'ai_absent' ),
 			),
 			'myiasocial'    => array(
 				'label' => 'MyIASocial',
 				'pitch' => 'les réseaux sociaux pilotés par l’IA : chaque demande ou produit qui attire devient une publication prête, avec les ventes mesurées.',
 				'url'   => 'https://mam-com.com/myiasocial/',
-				'kinds' => array( 'demand', 'objection', 'question', 'product_hot', 'product_push', 'eco_win' ),
+				'kinds' => array( 'demand', 'objection', 'question', 'product_hot', 'product_push', 'eco_win', 'ai_query' ),
 			),
 			'my-ia-doctor'  => array(
 				'label' => 'My IA Doctor',
 				'pitch' => 'l’IA qui surveille et répare le site : pannes, sécurité, référencement, ventes protégées.',
 				'url'   => 'https://mam-com.com/my-ia-doctor/',
-				'kinds' => array( 'eco_heavy' ),
+				'kinds' => array( 'eco_heavy', 'ai_lost', 'ai_unreadable', 'bot_waste' ),
 			),
 			'myiaecolo'     => array(
 				'label' => 'MyIAEcolo',
@@ -98,6 +105,8 @@ class MAMCOM_Brain {
 		add_action( 'admin_post_mamcom_brain_mail', array( __CLASS__, 'handle_mail' ) );
 		require_once __DIR__ . '/dossier.php';
 		MAMCOM_Dossier::boot();
+		require_once __DIR__ . '/visibility.php';
+		MAMCOM_Visibility::boot();
 		add_action( self::WEEKLY, array( __CLASS__, 'weekly' ) );
 		add_action( 'init', array( __CLASS__, 'schedule' ) );
 		do_action( 'mamcom_brain_loaded', self::$version );
@@ -136,6 +145,10 @@ class MAMCOM_Brain {
 				'fixes'      => isset( $p['fixes'] ) && is_array( $p['fixes'] ) ? $p['fixes'] : array(),
 				// Assistant capable de corriger (My IA Doctor) : callable( array $checks ) → adresse d'une consultation préparée.
 				'fixer'      => isset( $p['fixer'] ) && is_callable( $p['fixer'] ) ? $p['fixer'] : null,
+				// Visites et ventes envoyées par les assistants IA, par page (cœur 1.4.0, visibility.php).
+				'ai_pages'   => isset( $p['ai_pages'] ) && is_callable( $p['ai_pages'] ) ? $p['ai_pages'] : null,
+				// Fournisseur interne au cœur (pas une extension).
+				'internal'   => ! empty( $p['internal'] ),
 			);
 		}
 		return self::$providers = $out;
@@ -439,7 +452,9 @@ class MAMCOM_Brain {
 		$url   = self::overview_url();
 		$site  = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 		$c     = 'font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1f2937';
-		$h     = '<div style="' . $c . ';max-width:620px;margin:auto"><h2 style="margin:0 0 4px">Votre semaine avec vos outils IA</h2><p style="color:#6b7280;margin:0 0 18px">' . esc_html( $site ) . ' · 7 derniers jours · ' . esc_html( implode( ', ', wp_list_pluck( $providers, 'label' ) ) ) . '</p>';
+		$h     = '<div style="' . $c . ';max-width:620px;margin:auto"><h2 style="margin:0 0 4px">Votre semaine avec vos outils IA</h2><p style="color:#6b7280;margin:0 0 18px">' . esc_html( $site ) . ' · 7 derniers jours · ' . esc_html( implode( ', ', wp_list_pluck( array_filter( $providers, function ( $p ) {
+			return empty( $p['internal'] );
+		} ), 'label' ) ) ) . '</p>';
 		if ( $rev && $rev['now'] > 0 ) {
 			$h .= '<div style="background:#eef2ff;border-radius:12px;padding:14px 16px;margin:0 0 14px"><div style="color:#4b5563;font-size:13px">Ventes attribuées à vos outils IA</div><div style="font-size:26px;font-weight:700">' . esc_html( MAMCOM_Brain_UI::money( $rev['now'] ) ) . '</div>' . ( $rev['prev'] > 0 ? '<div style="font-size:13px;color:#4b5563">semaine précédente : ' . esc_html( MAMCOM_Brain_UI::money( $rev['prev'] ) ) . '</div>' : '' ) . '</div>';
 		}
@@ -689,7 +704,7 @@ class MAMCOM_Brain_UI {
 		// Missions.
 		echo '<div class="mb-card"><h3>À faire ensemble</h3>';
 		if ( ! $m['missions'] ) {
-			echo '<p class="mb-muted">' . ( count( $providers ) > 1 ? 'Rien à croiser pour l’instant : vos outils signaleront ici ce que l’un repère et qu’un autre peut traiter.' : 'Avec un deuxième outil MAM-COM, ce que celui-ci repère deviendra ici une action prête (par exemple : une demande de clients → une publication sur vos réseaux).' ) . '</p>';
+			echo '<p class="mb-muted">' . ( count( $providers ) > 2 ? 'Rien à croiser pour l’instant : vos outils signaleront ici ce que l’un repère et qu’un autre peut traiter.' : 'Avec un deuxième outil MAM-COM, ce que celui-ci repère deviendra ici une action prête (par exemple : une demande de clients → une publication sur vos réseaux).' ) . '</p>';
 		}
 		foreach ( $m['missions'] as $s ) {
 			$k   = isset( $kinds[ $s['kind'] ] ) ? $kinds[ $s['kind'] ] : array( $s['kind'], 1, '•' );
@@ -749,6 +764,9 @@ class MAMCOM_Brain_UI {
 			}
 			echo '</table></div>';
 		}
+		if ( class_exists( 'MAMCOM_Visibility' ) ) {
+			MAMCOM_Visibility::card( $back );
+		}
 		if ( class_exists( 'MAMCOM_Dossier' ) ) {
 			MAMCOM_Dossier::card( $back );
 		}
@@ -758,7 +776,10 @@ class MAMCOM_Brain_UI {
 		echo '<input type="hidden" name="action" value="mamcom_brain_mail"><input type="hidden" name="back" value="' . esc_attr( $back ) . '">';
 		echo '<label><input type="checkbox" name="on" value="1"' . checked( ! empty( $ms['on'] ), true, false ) . '> Un seul e-mail chaque lundi pour toutes vos extensions MAM-COM, à</label> <input type="email" name="to" value="' . esc_attr( $ms['to'] ) . '" class="regular-text" style="max-width:260px">';
 		echo '<button type="submit" class="button">Enregistrer</button><button type="submit" name="preview" value="1" class="button-link">Recevoir un aperçu maintenant</button></form></div>';
-		echo '<p class="mb-muted" style="font-size:11px">Intelligence commune MAM-COM ' . esc_html( MAMCOM_Brain::$version ) . ' · ' . (int) count( $providers ) . ' outil' . ( count( $providers ) > 1 ? 's' : '' ) . ' relié' . ( count( $providers ) > 1 ? 's' : '' ) . '.</p>';
+		$nb = count( array_filter( $providers, function ( $p ) {
+			return empty( $p['internal'] );
+		} ) );
+		echo '<p class="mb-muted" style="font-size:11px">Intelligence commune MAM-COM ' . esc_html( MAMCOM_Brain::$version ) . ' · ' . (int) $nb . ' outil' . ( $nb > 1 ? 's' : '' ) . ' relié' . ( $nb > 1 ? 's' : '' ) . '.</p>';
 		echo '</div>';
 	}
 }

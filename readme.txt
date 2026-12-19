@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.12.1
+Stable tag: 2.13.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,6 +72,11 @@ Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistr�
 * MAM-COM IA (licences.mam-com.com/v1), si elle est cochée dans les IA : les messages envoyés à l’IA, l’adresse du site et la clé de licence (ou un jeton propre au site). Les messages sont relayés au fournisseur d’IA de MAM-COM le temps de la réponse, sans être conservés ; seul un compteur de demandes par jour est gardé.
 
 == Changelog ==
+
+= 2.13.0 =
+* Visibilité IA (Pro) : les questions où aucune IA ne cite votre marque au dernier test partent dans la Vue d’ensemble MAM-COM, avec les noms recommandés à votre place ; My IAssistant propose d’en faire une page.
+* Les sujets pour lesquels Copilot et Bing citent déjà le site deviennent des missions : « Préparer une publication » ou « Suivre cette question dans les IA » (test hebdomadaire).
+* Cœur commun MAM-COM 1.4.1 : visibilité dans les IA (Google, Bing, assistants) partagée entre les extensions.
 
 = 2.12.1 =
 * MAM-COM IA passe par https://licences.mam-com.com/v1 (au lieu de myia.mam-com.com).
