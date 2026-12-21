@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.14.2 — 21 décembre 2026
+
+- Correction : une erreur d’IA (image ou texte, par exemple « Google Gemini : facturation à activer ») n’est plus présentée comme un refus d’image par un réseau social ; le message de l’IA s’affiche tel quel.
+
 ## 2.14.1 — 21 décembre 2026
 
 - Créer une publication : la page, l’article ou le produit choisi reste marqué dans la liste (« ✓ choisi »).

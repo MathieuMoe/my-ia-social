@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.14.1
+Stable tag: 2.14.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,6 +74,9 @@ Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistr�
 * Images par l'IA (si vous les utilisez) : la description de l'image (et, si vous le demandez, la photo de départ) est envoyée au fournisseur choisi avec votre clé : Google Gemini (generativelanguage.googleapis.com — conditions : https://ai.google.dev/gemini-api/terms), OpenAI (api.openai.com — https://openai.com/policies) ou OpenRouter (openrouter.ai — https://openrouter.ai/terms). L'image renvoyée est enregistrée dans votre médiathèque.
 
 == Changelog ==
+
+= 2.14.2 =
+* Correction : une erreur d'IA (image ou texte, par exemple « Google Gemini : facturation à activer ») n'est plus présentée comme un refus d'image par un réseau social ; le message de l'IA s'affiche tel quel.
 
 = 2.14.1 =
 * Créer une publication : la page, l'article ou le produit choisi reste marqué dans la liste (« ✓ choisi »).

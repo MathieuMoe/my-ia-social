@@ -23,6 +23,10 @@ class MYIAS_Help {
 	 */
 	public static function explain( $msg, $network = '', $context = '' ) {
 		$m    = (string) $msg;
+		// Erreurs des IA (texte ou images) : elles sont déjà rédigées pour vous et ne viennent pas d'un réseau social.
+		if ( preg_match( '/^(Google Gemini|Gemini|OpenAI|OpenRouter|Groq|Mistral|Claude|Anthropic|Z\.ai|MAM-COM IA|Aucune IA|L’IA|Les \d+ (images|générations))\b/u', $m ) ) {
+			return null;
+		}
 		$net  = self::label( $network );
 		// Pendant une connexion, un refus de l'application elle-même (identifiants du service de connexion) n'est pas une connexion expirée.
 		if ( 'connect' === $context && preg_match( '/invalid_client|unauthorized_client|HTTP 401|Unauthorized/i', $m ) ) {
