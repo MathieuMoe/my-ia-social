@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.15.3 — 21 décembre 2026
+
+- Correction : en choisissant un article, une page ou un produit dans « Créer une publication », son image n’était plus reprise automatiquement (depuis 2.14.1).
+
 ## 2.15.2 — 21 décembre 2026
 
 - Correction : Cloudflare Workers AI refusait la demande d’image (« Additional properties ’/seed’ not allowed ») ; elle n’envoie plus que la description et le nombre d’étapes.

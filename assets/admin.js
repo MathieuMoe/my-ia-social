@@ -118,7 +118,7 @@
       api('/search?q=' + encodeURIComponent(q)).then(function (r) {
         var items = (r.items || []).filter(function (i) { return i.type === state.src; });
         $('#myias-results').innerHTML = items.length ? items.map(function (i) {
-          return '<button type="button"' + (i.id === state.sourceId ? ' class="is-on" aria-pressed="true"' : ' aria-pressed="false"') + ' data-id="' + i.id + '" data-image=""' + i.image + '" data-link="' + esc(i.link) + '" data-title="' + esc(i.title) + '" data-thumb="' + esc(i.thumb) + '">' + (i.thumb ? '<img src="' + esc(i.thumb) + '" alt="">' : '<span class="myias-noimg"></span>') + '<span><b>' + esc(i.title) + '</b><small>' + esc(i.date) + '</small></span></button>';
+          return '<button type="button"' + (i.id === state.sourceId ? ' class="is-on" aria-pressed="true"' : ' aria-pressed="false"') + ' data-id="' + i.id + '" data-image="' + i.image + '" data-link="' + esc(i.link) + '" data-title="' + esc(i.title) + '" data-thumb="' + esc(i.thumb) + '">' + (i.thumb ? '<img src="' + esc(i.thumb) + '" alt="">' : '<span class="myias-noimg"></span>') + '<span><b>' + esc(i.title) + '</b><small>' + esc(i.date) + '</small></span></button>';
         }).join('') : '<p class="myias-muted">Aucun résultat.</p>';
       });
     }
