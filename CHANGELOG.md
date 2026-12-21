@@ -1,5 +1,12 @@
 # Journal des versions — MyIASocial
 
+## 2.14.0 — 21 décembre 2026
+
+- Images par l’IA : dans « Créer une publication », bouton « Créer l’image avec l’IA ». L’IA propose la description du visuel d’après la publication (l’assistant de rédaction la prépare aussi), vous choisissez le format (carré, portrait, Pinterest, story, paysage — choisi d’après les réseaux cochés) et le style (photo, mise en scène produit, illustration, graphique, 3D, aquarelle). Avec Google Gemini ou OpenRouter, l’IA peut partir de la photo d’un produit et créer le décor autour.
+- Fournisseurs : Google Gemini (Nano Banana), OpenAI (GPT Image) ou OpenRouter, avec la clé déjà enregistrée ; carte « Images par l’IA » dans Réglages → IA (fournisseur, modèle ; un modèle retiré est remplacé automatiquement par le suivant).
+- L’image est rangée dans la médiathèque (JPEG), marquée « générée par l’IA » : la publication est signalée au public automatiquement (règlement européen sur l’IA).
+- Formule gratuite : 10 images par l’IA par mois ; Pro : illimité. Les images sont facturées par le fournisseur, avec votre clé.
+
 ## 2.13.2 — 21 décembre 2026
 
 - Nouveau logo : il reprend le cadre arc-en-ciel de MAM-COM, avec son propre dessin et ses couleurs ; il s’affiche dans le menu d’administration et en tête de l’extension.

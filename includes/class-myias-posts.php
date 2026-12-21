@@ -226,7 +226,7 @@ class MYIAS_Posts {
 			$out['video'] = is_numeric( $m['video'] ) ? (int) $m['video'] : esc_url_raw( (string) $m['video'] );
 		}
 		// Image ou vidéo générée ou retouchée par l'IA (transparence, règlement européen sur l'IA).
-		if ( ! empty( $m['ai_media'] ) ) {
+		if ( ! empty( $m['ai_media'] ) || MYIAS_Imagegen::any_ai( $out['images'] ) ) {
 			$out['ai_media'] = true;
 		}
 		// Choix faits dans le panneau TikTok (confidentialité, interactions, contenu commercial).

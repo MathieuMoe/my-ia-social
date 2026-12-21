@@ -17,6 +17,7 @@ class MYIAS_Settings {
 			'temperature'      => 0.7,
 			'max_tokens'       => 4096,
 			'custom_base'      => '',
+			'img_provider'     => 'auto',
 			// Marque et ton.
 			'brand_name'       => '',
 			'brand_about'      => '',

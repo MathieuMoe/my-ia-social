@@ -29,6 +29,8 @@ class MYIAS_REST {
 		$r = array(
 			array( '/generate', 'POST', 'generate', $w ),
 			array( '/rewrite', 'POST', 'rewrite', $w ),
+			array( '/image', 'POST', 'image', $w ),
+			array( '/image/prompt', 'POST', 'image_prompt', $w ),
 			array( '/ideas', 'POST', 'ideas', $w ),
 			array( '/search', 'GET', 'search', $w ),
 			array( '/posts', 'POST', 'create', $w ),
@@ -97,6 +99,24 @@ class MYIAS_REST {
 
 	public static function generate( WP_REST_Request $q ) {
 		return self::out( MYIAS_Studio::generate( (array) $q->get_json_params() ) );
+	}
+
+	/** Image créée par l'IA et rangée dans la médiathèque. */
+	public static function image( WP_REST_Request $q ) {
+		if ( ! current_user_can( 'upload_files' ) ) {
+			return self::out( new WP_Error( 'myias', 'Votre compte ne peut pas ajouter d’images à la médiathèque.' ) );
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 180 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		return self::out( MYIAS_Imagegen::create( (array) $q->get_json_params() ) );
+	}
+
+	/** Description de l'image proposée par l'IA d'après la publication. */
+	public static function image_prompt( WP_REST_Request $q ) {
+		$d = (array) $q->get_json_params();
+		$r = MYIAS_Imagegen::suggest_prompt( (string) ( $d['text'] ?? '' ), (string) ( $d['tip'] ?? '' ) );
+		return self::out( is_wp_error( $r ) ? $r : array( 'prompt' => $r ) );
 	}
 
 	public static function rewrite( WP_REST_Request $q ) {

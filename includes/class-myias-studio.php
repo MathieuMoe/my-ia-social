@@ -171,7 +171,7 @@ class MYIAS_Studio {
 			. "Règles par réseau :\n" . $rules
 			. "Règles générales : une accroche forte au début ; un seul message clair ; des faits exacts tirés du contenu fourni (n'invente ni prix, ni promotion, ni chiffre, ni témoignage) ; "
 			. "pas d'adresse de lien dans le texte (le lien suivi est ajouté automatiquement), sauf indication contraire ; appel à l'action adapté à l'objectif.\n"
-			. 'Format : {"angle":"angle choisi en une phrase","image_tip":"conseil de visuel","variants":{"<réseau>":{"text":"…","title":"titre court (Pinterest, YouTube, LinkedIn article)","alt":"texte alternatif de l’image","first_comment":"premier commentaire facultatif","hashtags":["#…"]}}}';
+			. 'Format : {"angle":"angle choisi en une phrase","image_tip":"conseil de visuel","image_prompt":"description précise de l’image idéale à créer par une IA : sujet, décor, cadrage, lumière, couleurs, ambiance ; sans texte ni logo dans l’image","variants":{"<réseau>":{"text":"…","title":"titre court (Pinterest, YouTube, LinkedIn article)","alt":"texte alternatif de l’image","first_comment":"premier commentaire facultatif","hashtags":["#…"]}}}';
 		$user   = 'Objectif : ' . ( self::GOALS[ $goal ] ?? $goal ) . "\n";
 		if ( ! empty( $a['tone'] ) ) {
 			$user .= 'Ton pour cette publication : ' . ( self::TONES[ $a['tone'] ] ?? $a['tone'] ) . "\n";
@@ -193,7 +193,7 @@ class MYIAS_Studio {
 		if ( is_wp_error( $j ) ) {
 			return $j;
 		}
-		$out = array( 'variants' => array(), 'angle' => (string) ( $j['angle'] ?? '' ), 'image_tip' => (string) ( $j['image_tip'] ?? '' ), 'source' => $src );
+		$out = array( 'variants' => array(), 'angle' => (string) ( $j['angle'] ?? '' ), 'image_tip' => (string) ( $j['image_tip'] ?? '' ), 'image_prompt' => (string) ( $j['image_prompt'] ?? '' ), 'source' => $src );
 		foreach ( $nets as $id => $n ) {
 			$v = isset( $j['variants'][ $id ] ) && is_array( $j['variants'][ $id ] ) ? $j['variants'][ $id ] : array();
 			if ( empty( $v['text'] ) ) {

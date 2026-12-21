@@ -253,6 +253,7 @@ class MYIAS_Admin {
 				'months'   => array( 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre' ),
 				'days'     => array( 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.' ),
 				'seo'      => MYIAS_SEO::js(),
+				'img'      => MYIAS_Imagegen::client_config(),
 			)
 		);
 	}
@@ -581,7 +582,8 @@ class MYIAS_Admin {
 
 		// Colonne de droite : variantes.
 		echo '<section class="myias-card myias-compose"><h3>4. Les publications</h3><p class="myias-angle"></p><div id="myias-variants" class="myias-variants"><p class="myias-empty">Les textes adaptés à chaque réseau apparaîtront ici. Vous pourrez tout modifier.</p></div>';
-		echo '<div class="myias-common"><div class="myias-media-bar"><button type="button" class="button" id="myias-media"><span class="dashicons dashicons-format-image"></span> Images</button><button type="button" class="button" id="myias-video"><span class="dashicons dashicons-video-alt3"></span> Vidéo</button><div id="myias-media-list" class="myias-media-list"></div></div>';
+		echo '<div class="myias-common"><div class="myias-media-bar"><button type="button" class="button" id="myias-media"><span class="dashicons dashicons-format-image"></span> Images</button><button type="button" class="button" id="myias-video"><span class="dashicons dashicons-video-alt3"></span> Vidéo</button><button type="button" class="button myias-img-open" id="myias-img-open"><span class="dashicons dashicons-art"></span> Créer l’image avec l’IA</button><div id="myias-media-list" class="myias-media-list"></div></div>';
+		echo self::image_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
 		echo '<label class="myias-alt-wrap" hidden>Texte alternatif de l’image <small>(décrit l’image aux personnes malvoyantes et aide la recherche Instagram, Pinterest, LinkedIn…)</small><input type="text" id="myias-alt" maxlength="250" placeholder="ex. Bouteille de rhum arrangé ananas-vanille sur une table en bois"></label>';
 		echo '<label class="myias-check myias-aimedia"><input type="checkbox" id="myias-aimedia"><span>Image ou vidéo générée ou retouchée par l’IA <small>(elle sera signalée au public, comme l’exige le règlement européen sur l’IA)</small></span></label>';
 		echo '<label>Lien vers le site <small>(transformé en lien suivi : clics et ventes comptés)</small><input type="url" id="myias-link" placeholder="https://"></label>';
@@ -592,6 +594,32 @@ class MYIAS_Admin {
 		}
 		echo '</select></label><label>Temps passé (minutes)<input type="number" id="myias-cost" min="0" value="10"></label><label>Budget publicitaire<input type="number" id="myias-ad" min="0" step="0.01" value="0"></label></div><label class="myias-check"><input type="checkbox" id="myias-recycle" checked> Contenu intemporel : republier plus tard s’il a bien marché' . ( MYIAS_Plan::can( 'recycle' ) ? '' : ' (Pro)' ) . '</label></details>';
 		echo '<div class="myias-save-bar"><button type="button" class="button button-primary button-hero" id="myias-save">Programmer</button><span class="myias-save-msg"></span></div></div></section></div>';
+	}
+
+	/** Panneau « Créer l'image avec l'IA » de l'écran Créer (rempli par admin.js). */
+	private static function image_panel() {
+		$c = MYIAS_Imagegen::client_config();
+		$o = '<div class="myias-imgai" id="myias-imgai" hidden><div class="myias-imgai-h"><b>✨ Image créée par l’IA</b><span class="myias-muted myias-imgai-who"></span><button type="button" class="myias-imgai-x" aria-label="Fermer">×</button></div>';
+		if ( ! $c['ready'] ) {
+			return $o . '<p>Pour créer des images, ajoutez une clé Google Gemini, OpenAI ou OpenRouter dans <a href="' . esc_url( $c['settings'] ) . '">Réglages → IA (Images par l’IA)</a>. Les images sont facturées par le fournisseur, avec votre clé.</p></div>';
+		}
+		$o .= '<label>Ce que montre l’image <small>(décrivez le sujet, le décor, l’ambiance ; l’IA peut vous le proposer d’après la publication)</small><textarea id="myias-img-prompt" rows="3" placeholder="ex. Une bouteille de rhum arrangé ananas-vanille sur une table en bois, plage des Caraïbes floue au fond, lumière de fin de journée"></textarea></label>';
+		$o .= '<p class="myias-imgai-tools"><button type="button" class="button button-small" id="myias-img-suggest">Proposer une description d’après la publication</button></p>';
+		$o .= '<div class="myias-row2"><label>Format<select id="myias-img-format">';
+		foreach ( $c['formats'] as $k => $l ) {
+			$o .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $l ) . '</option>';
+		}
+		$o .= '</select></label><label>Style<select id="myias-img-style">';
+		foreach ( $c['styles'] as $k => $l ) {
+			$o .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $l ) . '</option>';
+		}
+		$o .= '</select></label></div>';
+		$o .= '<label class="myias-check"><input type="checkbox" id="myias-img-notext" checked><span>Sans texte dans l’image <small>(recommandé : les réseaux pénalisent les images chargées de texte, et l’IA écrit souvent mal)</small></span></label>';
+		if ( $c['ref'] ) {
+			$o .= '<label class="myias-check myias-img-refwrap" hidden><input type="checkbox" id="myias-img-ref"><span>Partir de la première image choisie <small>(mise en scène d’un produit : l’IA garde le produit et crée le décor)</small></span></label>';
+		}
+		$o .= '<p><button type="button" class="button button-primary" id="myias-img-go">Créer l’image</button> <span class="myias-muted myias-img-left"></span></p><div class="myias-img-msg"></div><div class="myias-img-result" hidden></div>';
+		return $o . '<p class="myias-muted myias-small">L’image est rangée dans la médiathèque et marquée « générée par l’IA » : la publication sera signalée au public, comme l’exige le règlement européen sur l’IA. Évitez de représenter des personnes réelles ou des marques.</p></div>';
 	}
 
 	public static function ideas_html() {
@@ -996,6 +1024,7 @@ class MYIAS_Admin {
 		}
 		echo '</ol><script>(function(){var l=document.querySelector(".myias-ai-list");if(!l){return;}var help=document.querySelector(".myias-ai-help");function mode(){var c=document.querySelector("input[name=ai_mode]:checked");return c?c.value:"chain";}function sync(){var m=mode(),n=0;l.dataset.mode=m;[].forEach.call(document.querySelectorAll(".myias-choice"),function(x){x.classList.toggle("is-on",x.querySelector("input").checked);});[].forEach.call(l.children,function(li,i){var cb=li.querySelector(".myias-ai-use");li.classList.toggle("is-on",cb.checked);li.querySelector(".myias-ai-order").value=i+1;li.querySelector(".myias-ai-rank").textContent=cb.checked&&m==="chain"?(++n):"";});if(help){help.firstChild.nodeValue=m==="single"?"Choisissez l’IA à utiliser. Google Gemini et Groq ont une offre gratuite suffisante pour commencer.":"Cochez les IA à utiliser et rangez-les avec les flèches : la première est utilisée en priorité. Google Gemini et Groq ont une offre gratuite suffisante pour commencer.";}}l.addEventListener("click",function(e){var b=e.target.closest("[data-move]");if(!b){return;}var li=b.closest("li"),d=+b.dataset.move;if(d<0&&li.previousElementSibling){l.insertBefore(li,li.previousElementSibling);}else if(d>0&&li.nextElementSibling){l.insertBefore(li.nextElementSibling,li);}sync();});l.addEventListener("change",function(e){if(e.target.classList.contains("myias-ai-use")&&e.target.checked&&mode()==="single"){[].forEach.call(l.querySelectorAll(".myias-ai-use"),function(x){if(x!==e.target){x.checked=false;}});l.insertBefore(e.target.closest("li"),l.firstChild);}sync();});[].forEach.call(document.querySelectorAll("input[name=ai_mode]"),function(r){r.addEventListener("change",function(){if(mode()==="single"){var on=l.querySelectorAll(".myias-ai-use:checked");for(var i=1;i<on.length;i++){on[i].checked=false;}}sync();});});sync();})();</script></section>';
 
+		MYIAS_Imagegen::settings_card();
 		}
 		if ( 'pub' === $part ) {
 		// Automatisations.
@@ -1096,6 +1125,7 @@ class MYIAS_Admin {
 			}
 		}
 		$v['custom_base'] = isset( $_POST['custom_base'] ) ? esc_url_raw( wp_unslash( $_POST['custom_base'] ) ) : '';
+		$v               = array_merge( $v, MYIAS_Imagegen::settings_values( $_POST ) ); // phpcs:ignore WordPress.Security.NonceVerification -- vérifié plus haut (check_admin_referer).
 		MYIAS_Settings::update( $v );
 		wp_safe_redirect( add_query_arg( 'myias_msg', rawurlencode( 'Réglages de l’IA enregistrés.' ), self::url( 'settings' ) ) );
 		exit;

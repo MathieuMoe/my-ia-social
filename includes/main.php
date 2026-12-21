@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-foreach ( array( 'settings', 'ai', 'db', 'network', 'accounts', 'posts', 'links', 'metrics', 'studio', 'advisor', 'license', 'updater', 'rest', 'admin', 'pdf', 'mcp', 'agency', 'guard', 'agents', 'inbox', 'shop', 'boost', 'trends', 'lang', 'suggest', 'triggers', 'aiact', 'seo', 'geo', 'analytics', 'help', 'wizard', 'keyring', 'brain' ) as $myias_f ) {
+foreach ( array( 'settings', 'ai', 'db', 'network', 'accounts', 'posts', 'links', 'metrics', 'studio', 'imagegen', 'advisor', 'license', 'updater', 'rest', 'admin', 'pdf', 'mcp', 'agency', 'guard', 'agents', 'inbox', 'shop', 'boost', 'trends', 'lang', 'suggest', 'triggers', 'aiact', 'seo', 'geo', 'analytics', 'help', 'wizard', 'keyring', 'brain' ) as $myias_f ) {
 	require_once MYIAS_DIR . 'includes/class-myias-' . $myias_f . '.php';
 }
 require_once MYIAS_DIR . 'includes/mamcom-brain/loader.php';
@@ -49,6 +49,7 @@ function myias_schedule() {
 add_action( 'plugins_loaded', function () {
 	MYIAS_DB::maybe_install();
 	MYIAS_Posts::init();
+	MYIAS_Imagegen::init();
 	MYIAS_Links::init();
 	MYIAS_Metrics::init();
 	MYIAS_Advisor::init();

@@ -455,7 +455,7 @@ class MYIAS_AI {
 		return $out;
 	}
 
-	private static function http_error( $label, $code, $json ) {
+	public static function http_error( $label, $code, $json ) {
 		$msg = '';
 		if ( isset( $json['error']['message'] ) ) {
 			$msg = $json['error']['message'];

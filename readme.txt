@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.13.2
+Stable tag: 2.14.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,7 +71,15 @@ Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistr�
 
 * MAM-COM IA (licences.mam-com.com/v1), si elle est cochée dans les IA : les messages envoyés à l’IA, l’adresse du site et la clé de licence (ou un jeton propre au site). Les messages sont relayés au fournisseur d’IA de MAM-COM le temps de la réponse, sans être conservés ; seul un compteur de demandes par jour est gardé.
 
+* Images par l'IA (si vous les utilisez) : la description de l'image (et, si vous le demandez, la photo de départ) est envoyée au fournisseur choisi avec votre clé : Google Gemini (generativelanguage.googleapis.com — conditions : https://ai.google.dev/gemini-api/terms), OpenAI (api.openai.com — https://openai.com/policies) ou OpenRouter (openrouter.ai — https://openrouter.ai/terms). L'image renvoyée est enregistrée dans votre médiathèque.
+
 == Changelog ==
+
+= 2.14.0 =
+* Images par l'IA : dans « Créer une publication », bouton « Créer l'image avec l'IA ». L'IA propose la description du visuel d'après la publication (l'assistant de rédaction la prépare aussi), vous choisissez le format (carré, portrait, Pinterest, story, paysage — choisi d'après les réseaux cochés) et le style (photo, mise en scène produit, illustration, graphique, 3D, aquarelle). Avec Google Gemini ou OpenRouter, l'IA peut partir de la photo d'un produit et créer le décor autour.
+* Fournisseurs : Google Gemini (Nano Banana), OpenAI (GPT Image) ou OpenRouter, avec la clé déjà enregistrée ; réglage « Images par l'IA » dans Réglages → IA (fournisseur, modèle ; un modèle retiré est remplacé automatiquement par le suivant).
+* L'image est rangée dans la médiathèque (JPEG), marquée « générée par l'IA » : la publication est signalée au public automatiquement (règlement européen sur l'IA).
+* Formule gratuite : 10 images par l'IA par mois ; Pro : illimité. Les images sont facturées par le fournisseur, avec votre clé.
 
 = 2.13.2 =
 * Nouveau logo : il reprend le cadre arc-en-ciel de MAM-COM, avec son propre dessin et ses couleurs ; il s’affiche dans le menu d’administration et en tête de l’extension.
