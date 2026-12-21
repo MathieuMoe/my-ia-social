@@ -401,7 +401,7 @@ class MYIAS_Imagegen {
 				array(
 					'timeout' => 90,
 					'headers' => array( 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $key ),
-					'body'    => wp_json_encode( array( 'prompt' => mb_substr( $prompt, 0, 2000 ), 'steps' => 6, 'seed' => wp_rand( 1, 999999999 ) ) ),
+					'body'    => wp_json_encode( array( 'prompt' => mb_substr( $prompt, 0, 2000 ), 'steps' => 6 ) ), // Seuls « prompt » et « steps » sont acceptés par Cloudflare.
 				)
 			);
 			if ( is_wp_error( $res ) ) {
