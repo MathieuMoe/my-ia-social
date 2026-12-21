@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.13.2 — 21 décembre 2026
+
+- Nouveau logo : il reprend le cadre arc-en-ciel de MAM-COM, avec son propre dessin et ses couleurs ; il s’affiche dans le menu d’administration et en tête de l’extension.
+
 ## 2.13.1 — 21 décembre 2026
 
 - Connexion Google : les messages d’aide ne parlent plus d’une application « en cours de validation » — Google a validé MyIASocial pour YouTube et Google Analytics.

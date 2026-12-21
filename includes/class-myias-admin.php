@@ -162,9 +162,20 @@ class MYIAS_Admin {
 		return $o . '</nav>';
 	}
 
+	/** Le menu WordPress affiche les icônes-images à 60 % d’opacité : le logo garde ses vraies couleurs. */
+	public static function menu_icon_css() {
+		wp_add_inline_style( 'admin-menu', '#adminmenu .wp-menu-image img[src*="/assets/menu-icon.svg"]{opacity:1}' );
+	}
+
+	/** Icône du menu d’administration : le logo MyIASocial. */
+	public static function menu_icon() {
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'menu_icon_css' ) );
+		return plugins_url( 'assets/menu-icon.svg', MYIAS_FILE );
+	}
+
 	public static function menu() {
 		$cap = apply_filters( 'myias_capability', 'edit_others_posts' );
-		add_menu_page( 'MyIASocial', 'MyIASocial', $cap, 'myiasocial', array( __CLASS__, 'render' ), 'dashicons-share-alt', 26 );
+		add_menu_page( 'MyIASocial', 'MyIASocial', $cap, 'myiasocial', array( __CLASS__, 'render' ), self::menu_icon(), 26 );
 		foreach ( self::pages() as $slug => $p ) {
 			$need = in_array( $slug, self::admin_only(), true ) ? 'manage_options' : $cap;
 			$hubs  = self::hubs();
@@ -305,7 +316,7 @@ class MYIAS_Admin {
 		}
 		$counts = MYIAS_Posts::counts();
 		$badges = array( 'posts' => $counts['failed'] ? '<em class="is-bad">' . (int) $counts['failed'] . '</em>' : ( $counts['draft'] ? '<em>' . (int) $counts['draft'] . '</em>' : '' ), 'advisor' => MYIAS_Plan::pro() ? '' : '<em class="is-pro">Pro</em>', 'campaigns' => MYIAS_Plan::pro() ? '' : '<em class="is-pro">Pro</em>' );
-		echo '<aside class="myias-side"><div class="myias-brand"><span class="myias-logo">S</span><div><b>MyIASocial</b><small>v' . esc_html( MYIAS_VERSION ) . ' · ' . ( MYIAS_Plan::pro() ? 'Pro' : 'Gratuit' ) . '</small></div></div>';
+		echo '<aside class="myias-side"><div class="myias-brand"><img class="myias-logo-img" src="' . esc_url( MYIAS_URL . 'assets/logo.svg' ) . '" width="38" height="38" alt=""><div><b>MyIASocial</b><small>v' . esc_html( MYIAS_VERSION ) . ' · ' . ( MYIAS_Plan::pro() ? 'Pro' : 'Gratuit' ) . '</small></div></div>';
 		$ai  = MYIAS_AI::chain( true );
 		$acc = MYIAS_Accounts::count();
 		echo '<div class="myias-pills"><span class="myias-pill ' . ( $ai ? 'is-ok' : 'is-bad' ) . '">' . ( $ai ? 'IA connectée' : 'IA à connecter' ) . '</span><span class="myias-pill ' . ( $acc ? 'is-ok' : 'is-warn' ) . '">' . (int) $acc . ' compte' . ( $acc > 1 ? 's' : '' ) . '</span>' . ( $counts['scheduled'] ? '<span class="myias-pill is-muted">' . (int) $counts['scheduled'] . ' programmée' . ( $counts['scheduled'] > 1 ? 's' : '' ) . '</span>' : '' ) . '</div><nav class="myias-nav">';
