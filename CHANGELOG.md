@@ -1,5 +1,11 @@
 # Journal des versions — MyIASocial
 
+## 2.15.0 — 21 décembre 2026
+
+- Images par l’IA gratuites : nouveau fournisseur Cloudflare Workers AI (FLUX.1 schnell). Un compte Cloudflare gratuit, sans carte bancaire, donne environ une centaine d’images par jour : identifiant du compte et jeton d’API à coller dans Réglages → IA → Images par l’IA (pas à pas indiqué). L’image, carrée, est recadrée au format choisi.
+- Les fournisseurs payants (Google Gemini, OpenAI, OpenRouter) restent proposés, de meilleure qualité. En mode automatique, si Gemini refuse faute de facturation, l’image est créée avec Cloudflare et Gemini passe en dernier pendant 12 heures.
+- Une image d’un autre fournisseur qui n’aurait pas les proportions demandées est elle aussi recadrée au centre.
+
 ## 2.14.2 — 21 décembre 2026
 
 - Correction : une erreur d’IA (image ou texte, par exemple « Google Gemini : facturation à activer ») n’est plus présentée comme un refus d’image par un réseau social ; le message de l’IA s’affiche tel quel.

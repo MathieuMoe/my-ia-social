@@ -285,3 +285,5 @@ ol.myias-ai-list>li.myias-ai{display:block;grid-template-columns:none}ol.myias-a
 .myias-results button.is-on b{color:var(--p)}
 .myias-results button.is-on::after{content:"✓ choisi";margin-left:auto;flex:none;font-size:11px;font-weight:700;color:var(--p)}
 .myias-img-auto{margin:4px 0 12px}.myias-img-auto small{display:block;color:var(--mute)}
+#images .myias-img-free{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;padding:10px 12px;margin:10px 0}
+#images .myias-img-free input[type=text],#images .myias-img-free input[type=password]{width:100%}

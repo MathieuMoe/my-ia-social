@@ -3,7 +3,8 @@
  * Images créées par l'IA pour les publications (« Créer une publication » et assistant de rédaction).
  *
  * Fournisseurs : Google Gemini (images « Nano Banana »), OpenAI (GPT Image) et OpenRouter, avec la clé déjà
- * enregistrée dans Réglages → IA. L'image est rangée dans la médiathèque, marquée « générée par l'IA »
+ * enregistrée dans Réglages → IA ; Cloudflare Workers AI (FLUX.1 schnell) pour des images gratuites (compte
+ * Cloudflare gratuit, environ une centaine d'images par jour). L'image est rangée dans la médiathèque, marquée « générée par l'IA »
  * (la publication est alors signalée comme le demande le règlement européen sur l'IA).
  * Gemini et OpenRouter peuvent partir d'une image existante (mise en scène d'un produit).
  */
@@ -59,6 +60,14 @@ class MYIAS_Imagegen {
 				'ref'    => true,
 				'note'   => 'Payant à l’image selon le modèle choisi (crédit OpenRouter).',
 			),
+			'cloudflare' => array(
+				'label'  => 'Cloudflare Workers AI (gratuit)',
+				'key'    => 'cloudflare',
+				'models' => array( '@cf/black-forest-labs/flux-1-schnell' ),
+				'ref'    => false,
+				'free'   => true,
+				'note'   => 'Gratuit avec un compte Cloudflare (sans carte bancaire) : environ une centaine d’images par jour (FLUX.1 schnell). Image carrée, recadrée au format choisi ; qualité correcte, moins fidèle que Gemini ou OpenAI.',
+			),
 		);
 	}
 
@@ -88,15 +97,32 @@ class MYIAS_Imagegen {
 		$all    = self::providers();
 		$order  = 'auto' === $choice || ! isset( $all[ $choice ] ) ? array_keys( $all ) : array_merge( array( $choice ), array_diff( array_keys( $all ), array( $choice ) ) );
 		foreach ( $order as $id ) {
-			if ( '' !== trim( (string) MYIAS_AI::key( $all[ $id ]['key'] ) ) ) {
+			if ( self::configured( $id ) ) {
 				$out[] = $id;
 			}
+		}
+		// Gemini sans facturation (refus constaté) : passé en dernier pendant 12 h, pour ne pas attendre son refus à chaque image.
+		if ( 'auto' === $choice && get_transient( 'myias_img_nobilling_gemini' ) && in_array( 'gemini', $out, true ) && count( $out ) > 1 ) {
+			$out = array_merge( array_values( array_diff( $out, array( 'gemini' ) ) ), array( 'gemini' ) );
 		}
 		if ( 'auto' !== $choice && isset( $all[ $choice ] ) ) {
 			// Un fournisseur choisi explicitement : lui seul (pas de dépense surprise chez un autre).
 			$out = in_array( $choice, $out, true ) ? array( $choice ) : array();
 		}
 		return $out;
+	}
+
+	/** Clé (et, pour Cloudflare, identifiant du compte) enregistrée. */
+	public static function configured( $id ) {
+		$all = self::providers();
+		if ( ! isset( $all[ $id ] ) || '' === trim( (string) MYIAS_AI::key( $all[ $id ]['key'] ) ) ) {
+			return false;
+		}
+		return 'cloudflare' !== $id || '' !== self::cf_account();
+	}
+
+	private static function cf_account() {
+		return preg_replace( '/[^a-f0-9]/i', '', (string) MYIAS_Settings::get( 'cloudflare_account', '' ) );
 	}
 
 	public static function ready() {
@@ -195,7 +221,7 @@ class MYIAS_Imagegen {
 		}
 		$av = self::available();
 		if ( ! $av ) {
-			return new WP_Error( 'myias_ai', 'Aucune IA ne peut créer d’images : ajoutez une clé Google Gemini, OpenAI ou OpenRouter dans Réglages → IA (rubrique « Images par l’IA »).' );
+			return new WP_Error( 'myias_ai', 'Aucune IA ne peut créer d’images : dans Réglages → IA, rubrique « Images par l’IA », reliez un compte Cloudflare gratuit (environ une centaine d’images par jour) ou ajoutez une clé Google Gemini, OpenAI ou OpenRouter.' );
 		}
 		if ( self::left() <= 0 ) {
 			return new WP_Error( 'myias_limit', sprintf( 'Les %d images par l’IA du mois sont utilisées avec la formule gratuite. MyIASocial Pro les rend illimitées.', self::FREE_MONTH ) );
@@ -212,7 +238,7 @@ class MYIAS_Imagegen {
 			foreach ( self::models( $pid ) as $model ) {
 				$r = self::call( $pid, $model, $full, $format, $use_ref );
 				if ( ! is_wp_error( $r ) ) {
-					$id = self::save( $r['data'], $r['mime'], $prompt, (string) ( $a['alt'] ?? '' ), $all[ $pid ]['label'] . ' · ' . $model );
+					$id = self::save( $r['data'], $r['mime'], $prompt, (string) ( $a['alt'] ?? '' ), $all[ $pid ]['label'] . ' · ' . $model, $format );
 					if ( is_wp_error( $id ) ) {
 						return $id;
 					}
@@ -230,7 +256,8 @@ class MYIAS_Imagegen {
 				}
 				// Offre gratuite de Gemini : aucune image (quota « limit: 0 ») → message clair.
 				if ( 'gemini' === $pid && preg_match( '/limit:\s*0\b|free.?tier/i', $r->get_error_message() ) ) {
-					$r = new WP_Error( 'myias_plan', 'Google Gemini : la création d’images demande un compte Google AI Studio avec facturation activée (l’offre gratuite ne crée pas d’images, quelques centimes par image ensuite). Activez la facturation sur aistudio.google.com, ou ajoutez une clé OpenAI ou OpenRouter.' );
+					set_transient( 'myias_img_nobilling_gemini', 1, 12 * HOUR_IN_SECONDS );
+					$r = new WP_Error( 'myias_plan', 'Google Gemini : la création d’images demande un compte Google AI Studio avec facturation activée (l’offre gratuite ne crée pas d’images, quelques centimes par image ensuite). Activez la facturation sur aistudio.google.com, ou reliez Cloudflare Workers AI (gratuit) dans Réglages → IA → Images par l’IA.' );
 				}
 				$first = $first ? $first : $r;
 				// Modèle retiré ou inconnu : on essaie le suivant ; autre erreur : fournisseur suivant.
@@ -344,6 +371,32 @@ class MYIAS_Imagegen {
 			}
 			return new WP_Error( 'myias_api', 'OpenAI n’a pas renvoyé d’image.' );
 		}
+		if ( 'cloudflare' === $pid ) {
+			$res  = wp_remote_post(
+				'https://api.cloudflare.com/client/v4/accounts/' . rawurlencode( self::cf_account() ) . '/ai/run/' . str_replace( array( '%2F', '%40' ), array( '/', '@' ), rawurlencode( $model ) ),
+				array(
+					'timeout' => 90,
+					'headers' => array( 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $key ),
+					'body'    => wp_json_encode( array( 'prompt' => mb_substr( $prompt, 0, 2000 ), 'steps' => 6, 'seed' => wp_rand( 1, 2147483646 ) ) ),
+				)
+			);
+			if ( is_wp_error( $res ) ) {
+				return new WP_Error( 'myias_api', 'Cloudflare : ' . $res->get_error_message() );
+			}
+			$code = (int) wp_remote_retrieve_response_code( $res );
+			$json = json_decode( wp_remote_retrieve_body( $res ), true );
+			if ( $code < 400 && ! empty( $json['result']['image'] ) ) {
+				return array( 'data' => base64_decode( $json['result']['image'] ), 'mime' => 'image/jpeg' ); // phpcs:ignore
+			}
+			$err = (string) ( $json['errors'][0]['message'] ?? ( $json['error'] ?? '' ) );
+			if ( preg_match( '/neuron|daily|free allocation|limit/i', $err ) || 429 === $code ) {
+				return new WP_Error( 'myias_quota', 'Cloudflare : le quota gratuit du jour est atteint (il repart à 1 h du matin, heure de Paris). ' . $err );
+			}
+			if ( in_array( $code, array( 401, 403 ), true ) || preg_match( '/auth|token|permission/i', $err ) ) {
+				return new WP_Error( 'myias_auth', 'Cloudflare : jeton refusé. Créez un jeton « Workers AI » (Cloudflare → Workers AI → Utiliser l’API REST) et vérifiez l’identifiant du compte. ' . $err );
+			}
+			return new WP_Error( 404 === $code ? 'myias_model' : 'myias_api', 'Cloudflare : ' . ( $err ? $err : 'erreur HTTP ' . $code ) );
+		}
 		// OpenRouter : complétion de discussion avec sortie image.
 		$content = $ref ? array(
 			array( 'type' => 'text', 'text' => $prompt ),
@@ -391,7 +444,7 @@ class MYIAS_Imagegen {
 	 *
 	 * @return int|WP_Error
 	 */
-	private static function save( $bytes, $mime, $prompt, $alt, $origin ) {
+	private static function save( $bytes, $mime, $prompt, $alt, $origin, $format = '1:1' ) {
 		if ( strlen( (string) $bytes ) < 100 ) {
 			return new WP_Error( 'myias', 'L’image reçue est vide.' );
 		}
@@ -416,6 +469,7 @@ class MYIAS_Imagegen {
 				}
 			}
 		}
+		self::crop_to( $file, $format );
 		$title = 'Image IA — ' . wp_trim_words( $prompt, 10, '…' );
 		$id    = wp_insert_attachment(
 			array(
@@ -439,6 +493,36 @@ class MYIAS_Imagegen {
 		return (int) $id;
 	}
 
+	/** Recadre au centre si l'image reçue n'a pas les proportions demandées (modèles qui ne font que du carré). */
+	private static function crop_to( $file, $format ) {
+		if ( ! preg_match( '/^(\d+):(\d+)$/', (string) $format, $m ) ) {
+			return;
+		}
+		$ed = wp_get_image_editor( $file );
+		if ( is_wp_error( $ed ) ) {
+			return;
+		}
+		$s = $ed->get_size();
+		if ( empty( $s['width'] ) || empty( $s['height'] ) ) {
+			return;
+		}
+		$want = (int) $m[1] / (int) $m[2];
+		$have = $s['width'] / $s['height'];
+		if ( abs( $have - $want ) / $want < 0.04 ) {
+			return;
+		}
+		if ( $have > $want ) {
+			$w = (int) round( $s['height'] * $want );
+			$h = (int) $s['height'];
+		} else {
+			$w = (int) $s['width'];
+			$h = (int) round( $s['width'] / $want );
+		}
+		$ed->crop( (int) floor( ( $s['width'] - $w ) / 2 ), (int) floor( ( $s['height'] - $h ) / 2 ), $w, $h );
+		$ed->set_quality( 90 );
+		$ed->save( $file );
+	}
+
 	/** Une des images est-elle générée par l'IA ? (signalement automatique de la publication). */
 	public static function any_ai( array $images ) {
 		foreach ( $images as $img ) {
@@ -457,23 +541,29 @@ class MYIAS_Imagegen {
 		$av     = self::available();
 		$all    = self::providers();
 		echo '<section class="myias-card" id="images"><h3>Images par l’IA</h3>';
-		echo '<p class="myias-muted">Dans « Créer une publication », l’IA peut créer l’image de la publication (ou mettre en scène la photo d’un produit). Elle utilise la clé déjà saisie ci-dessus pour Google Gemini, OpenAI ou OpenRouter. '
+		echo '<p class="myias-muted">Dans « Créer une publication », l’IA peut créer l’image de la publication (ou mettre en scène la photo d’un produit). Gratuit avec un compte Cloudflare (ci-dessous) ; ou payant, de meilleure qualité, avec la clé déjà saisie ci-dessus pour Google Gemini, OpenAI ou OpenRouter. '
 			. ( MYIAS_Plan::pro() ? 'Formule Pro : images illimitées.' : sprintf( 'Formule gratuite : %d images par mois (%d utilisées ce mois-ci) ; illimité avec Pro.', self::FREE_MONTH, self::used() ) ) . '</p>';
-		echo '<p>' . ( $av ? '<b class="myias-up">Prêt</b> : ' . esc_html( $all[ $av[0] ]['label'] ) . ( count( $av ) > 1 ? ' (puis ' . esc_html( implode( ', ', array_map( function ( $id ) use ( $all ) { return $all[ $id ]['label']; }, array_slice( $av, 1 ) ) ) ) . ' en secours)' : '' ) : '<b class="myias-down">Aucune IA d’images</b> : ajoutez ci-dessus une clé Google Gemini, OpenAI ou OpenRouter.' ) . '</p>';
+		echo '<p>' . ( $av ? '<b class="myias-up">Prêt</b> : ' . esc_html( $all[ $av[0] ]['label'] ) . ( count( $av ) > 1 ? ' (puis ' . esc_html( implode( ', ', array_map( function ( $id ) use ( $all ) { return $all[ $id ]['label']; }, array_slice( $av, 1 ) ) ) ) . ' en secours)' : '' ) : '<b class="myias-down">Aucune IA d’images</b> : reliez un compte Cloudflare gratuit ci-dessous, ou ajoutez une clé Google Gemini, OpenAI ou OpenRouter.' ) . '</p>';
+		$cfk = (string) MYIAS_AI::key( 'cloudflare' );
+		echo '<div class="myias-img-free"><b>Images gratuites : Cloudflare Workers AI</b><p class="myias-muted">Un compte Cloudflare gratuit (sans carte bancaire) donne environ une centaine d’images par jour. 1. Créez un compte sur <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a>. 2. Menu « AI » → « Workers AI » → « Utiliser l’API REST » : copiez l’identifiant du compte et créez un jeton d’API Workers AI. 3. Collez-les ici et enregistrez.</p>'
+			. '<div class="myias-row2"><label>Identifiant du compte Cloudflare<input type="text" name="cloudflare_account" value="' . esc_attr( self::cf_account() ) . '" placeholder="32 caractères (lettres a-f et chiffres)" autocomplete="off" spellcheck="false"></label>'
+			. '<label>Jeton d’API Workers AI<input type="password" name="cloudflare_key" value="" placeholder="' . esc_attr( $cfk ? 'Jeton enregistré ••••' . substr( $cfk, -4 ) : 'Jeton d’API' ) . '" autocomplete="off"></label></div>'
+			. ( $cfk ? '<label class="myias-check"><input type="checkbox" name="cloudflare_forget" value="1"><span>Retirer le jeton Cloudflare</span></label>' : '' ) . '</div>';
 		echo '<label>IA utilisée pour les images<select name="img_provider"><option value="auto"' . selected( $choice, 'auto', false ) . '>Automatique (la première dont la clé est enregistrée, les autres en secours)</option>';
 		foreach ( $all as $id => $p ) {
 			echo '<option value="' . esc_attr( $id ) . '"' . selected( $choice, $id, false ) . '>' . esc_html( $p['label'] ) . ' uniquement</option>';
 		}
 		echo '</select></label><div class="myias-img-models">';
 		foreach ( $all as $id => $p ) {
-			$has = '' !== trim( (string) MYIAS_AI::key( $p['key'] ) );
-			echo '<label>' . esc_html( $p['label'] ) . ' — modèle <small>' . ( $has ? 'clé enregistrée' : 'pas de clé' ) . '</small><input type="text" name="img_model_' . esc_attr( $id ) . '" value="' . esc_attr( (string) MYIAS_Settings::get( 'img_model_' . $id, '' ) ) . '" placeholder="' . esc_attr( $p['models'][0] ) . '" list="myias-img-models-' . esc_attr( $id ) . '"><datalist id="myias-img-models-' . esc_attr( $id ) . '">';
+			$has = self::configured( $id );
+			echo '<label>' . esc_html( $p['label'] ) . ' — modèle <small>' . ( $has ? ( 'cloudflare' === $id ? 'compte relié' : 'clé enregistrée' ) : ( 'cloudflare' === $id ? 'à relier ci-dessus' : 'pas de clé' ) ) . '</small><input type="text" name="img_model_' . esc_attr( $id ) . '" value="' . esc_attr( (string) MYIAS_Settings::get( 'img_model_' . $id, '' ) ) . '" placeholder="' . esc_attr( $p['models'][0] ) . '" list="myias-img-models-' . esc_attr( $id ) . '"><datalist id="myias-img-models-' . esc_attr( $id ) . '">';
 			foreach ( $p['models'] as $m ) {
 				echo '<option value="' . esc_attr( $m ) . '">';
 			}
 			echo '</datalist><small class="myias-muted">' . esc_html( $p['note'] ) . '</small></label>';
 		}
-		echo '</div><p class="myias-muted">Laissez le modèle vide pour celui par défaut ; s’il est retiré par le fournisseur, le suivant de la liste prend le relais. Les images créées sont rangées dans la médiathèque et marquées « générées par l’IA » : la publication est signalée au public, comme l’exige le règlement européen sur l’IA.</p></section>';
+		echo '</div>';
+		echo '<p class="myias-muted">Laissez le modèle vide pour celui par défaut ; s’il est retiré par le fournisseur, le suivant de la liste prend le relais. Les images créées sont rangées dans la médiathèque et marquées « générées par l’IA » : la publication est signalée au public, comme l’exige le règlement européen sur l’IA.</p></section>';
 	}
 
 	/** Valeurs envoyées par la carte des réglages. */
@@ -481,6 +571,15 @@ class MYIAS_Imagegen {
 		$v      = array();
 		$choice = isset( $post['img_provider'] ) ? sanitize_key( wp_unslash( $post['img_provider'] ) ) : 'auto';
 		$v['img_provider'] = 'auto' === $choice || isset( self::providers()[ $choice ] ) ? $choice : 'auto';
+		if ( isset( $post['cloudflare_account'] ) ) {
+			$v['cloudflare_account'] = preg_replace( '/[^a-f0-9]/i', '', sanitize_text_field( wp_unslash( $post['cloudflare_account'] ) ) );
+		}
+		$cf = isset( $post['cloudflare_key'] ) ? trim( sanitize_text_field( wp_unslash( $post['cloudflare_key'] ) ) ) : '';
+		if ( '' !== $cf ) {
+			$v['cloudflare_key'] = $cf;
+		} elseif ( ! empty( $post['cloudflare_forget'] ) ) {
+			$v['cloudflare_key'] = '';
+		}
 		foreach ( array_keys( self::providers() ) as $id ) {
 			if ( isset( $post[ 'img_model_' . $id ] ) ) {
 				$v[ 'img_model_' . $id ] = preg_replace( '/[^a-zA-Z0-9\.\-_\/:]/', '', sanitize_text_field( wp_unslash( $post[ 'img_model_' . $id ] ) ) );

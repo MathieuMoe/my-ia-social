@@ -604,7 +604,7 @@ class MYIAS_Admin {
 		$c = MYIAS_Imagegen::client_config();
 		$o = '<div class="myias-imgai" id="myias-imgai" hidden><div class="myias-imgai-h"><b>✨ Image créée par l’IA</b><span class="myias-muted myias-imgai-who"></span><button type="button" class="myias-imgai-x" aria-label="Fermer">×</button></div>';
 		if ( ! $c['ready'] ) {
-			return $o . '<p>Pour créer des images, ajoutez une clé Google Gemini, OpenAI ou OpenRouter dans <a href="' . esc_url( $c['settings'] ) . '">Réglages → IA (Images par l’IA)</a>. Les images sont facturées par le fournisseur, avec votre clé.</p></div>';
+			return $o . '<p>Pour créer des images, reliez un compte Cloudflare gratuit (environ une centaine d’images par jour) ou ajoutez une clé Google Gemini, OpenAI ou OpenRouter dans <a href="' . esc_url( $c['settings'] ) . '">Réglages → IA (Images par l’IA)</a>.</p></div>';
 		}
 		$o .= '<label>Ce que montre l’image <small>(décrivez le sujet, le décor, l’ambiance ; l’IA peut vous le proposer d’après la publication)</small><textarea id="myias-img-prompt" rows="3" placeholder="ex. Une bouteille de rhum arrangé ananas-vanille sur une table en bois, plage des Caraïbes floue au fond, lumière de fin de journée"></textarea></label>';
 		$o .= '<p class="myias-imgai-tools"><button type="button" class="button button-small" id="myias-img-suggest">Proposer une description d’après la publication</button></p>';
