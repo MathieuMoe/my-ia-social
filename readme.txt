@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.14.0
+Stable tag: 2.14.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,6 +74,11 @@ Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistr�
 * Images par l'IA (si vous les utilisez) : la description de l'image (et, si vous le demandez, la photo de départ) est envoyée au fournisseur choisi avec votre clé : Google Gemini (generativelanguage.googleapis.com — conditions : https://ai.google.dev/gemini-api/terms), OpenAI (api.openai.com — https://openai.com/policies) ou OpenRouter (openrouter.ai — https://openrouter.ai/terms). L'image renvoyée est enregistrée dans votre médiathèque.
 
 == Changelog ==
+
+= 2.14.1 =
+* Créer une publication : la page, l'article ou le produit choisi reste marqué dans la liste (« ✓ choisi »).
+* Nouvelle case « Créer aussi l'image avec l'IA » (à côté de « Rédiger avec l'IA ») : l'image est créée juste après les textes, d'après la description préparée par l'IA ; vous la voyez et pouvez la refaire avant d'ajouter à la file. La case est mémorisée.
+* « Ajouter à la file » sans image alors qu'un réseau l'exige (Instagram, Pinterest…) : un message l'explique et ouvre le panneau de création d'image, au lieu d'enregistrer une publication qui échouerait.
 
 = 2.14.0 =
 * Images par l'IA : dans « Créer une publication », bouton « Créer l'image avec l'IA ». L'IA propose la description du visuel d'après la publication (l'assistant de rédaction la prépare aussi), vous choisissez le format (carré, portrait, Pinterest, story, paysage — choisi d'après les réseaux cochés) et le style (photo, mise en scène produit, illustration, graphique, 3D, aquarelle). Avec Google Gemini ou OpenRouter, l'IA peut partir de la photo d'un produit et créer le décor autour.

@@ -281,3 +281,7 @@ ol.myias-ai-list>li.myias-ai{display:block;grid-template-columns:none}ol.myias-a
 #images > label select{display:block;max-width:560px;margin-top:4px}
 #images .myias-img-models label{font-weight:600}#images .myias-img-models small{font-weight:400}
 .myias-imgai .myias-check small{display:block;color:var(--mute)}
+.myias-results button.is-on{background:var(--pl);box-shadow:inset 3px 0 0 var(--p)}
+.myias-results button.is-on b{color:var(--p)}
+.myias-results button.is-on::after{content:"✓ choisi";margin-left:auto;flex:none;font-size:11px;font-weight:700;color:var(--p)}
+.myias-img-auto{margin:4px 0 12px}.myias-img-auto small{display:block;color:var(--mute)}

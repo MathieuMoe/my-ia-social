@@ -1,5 +1,11 @@
 # Journal des versions — MyIASocial
 
+## 2.14.1 — 21 décembre 2026
+
+- Créer une publication : la page, l’article ou le produit choisi reste marqué dans la liste (« ✓ choisi »).
+- Nouvelle case « Créer aussi l’image avec l’IA » (à côté de « Rédiger avec l’IA ») : l’image est créée juste après les textes, d’après la description préparée par l’IA ; vous la voyez et pouvez la refaire avant d’ajouter à la file. La case est mémorisée.
+- « Ajouter à la file » sans image alors qu’un réseau l’exige (Instagram, Pinterest…) : un message l’explique et ouvre le panneau de création d’image, au lieu d’enregistrer une publication qui échouerait.
+
 ## 2.14.0 — 21 décembre 2026
 
 - Images par l’IA : dans « Créer une publication », bouton « Créer l’image avec l’IA ». L’IA propose la description du visuel d’après la publication (l’assistant de rédaction la prépare aussi), vous choisissez le format (carré, portrait, Pinterest, story, paysage — choisi d’après les réseaux cochés) et le style (photo, mise en scène produit, illustration, graphique, 3D, aquarelle). Avec Google Gemini ou OpenRouter, l’IA peut partir de la photo d’un produit et créer le décor autour.

@@ -575,6 +575,9 @@ class MYIAS_Admin {
 		}
 		echo '</select></label><label>Consignes<input type="text" id="myias-extra" placeholder="ex. mentionner la livraison offerte"></label></div>';
 		echo '<h3>3. Les comptes</h3><div class="myias-accounts" id="myias-accounts"></div>';
+		if ( MYIAS_Imagegen::ready() ) {
+			echo '<label class="myias-check myias-img-auto"><input type="checkbox" id="myias-img-auto" checked><span>Créer aussi l’image avec l’IA <small>(d’après le texte rédigé ; vous la verrez et pourrez la refaire avant d’ajouter à la file)</small></span></label>';
+		}
 		echo '<button type="button" class="button button-primary button-hero myias-gen" id="myias-gen">✨ Rédiger avec l’IA</button> <button type="button" class="button button-hero" id="myias-manual">Écrire moi-même</button>';
 		echo '<p class="myias-muted myias-ai-left"></p><div class="myias-gen-msg"></div>';
 		echo '<details class="myias-ideas"><summary>Pas d’idée ? 10 idées de publications pour les semaines à venir</summary><button type="button" class="button" id="myias-ideas">Proposer des idées</button><div id="myias-ideas-list">' . self::ideas_html() . '</div></details>';
