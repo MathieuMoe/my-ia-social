@@ -1,5 +1,10 @@
 # Journal des versions — MyIASocial
 
+## 2.15.1 — 21 décembre 2026
+
+- Images par l’IA : quand plusieurs IA ont été essayées sans succès, le message donne la raison de chacune (Cloudflare en premier), au lieu de la seule première erreur.
+- Une IA d’images sans crédit ou sans facturation (OpenAI « no credits », Gemini gratuit…) passe en dernier pendant 12 heures : les images suivantes sont créées tout de suite par une autre (Cloudflare gratuit, par exemple).
+
 ## 2.15.0 — 21 décembre 2026
 
 - Images par l’IA gratuites : nouveau fournisseur Cloudflare Workers AI (FLUX.1 schnell). Un compte Cloudflare gratuit, sans carte bancaire, donne environ une centaine d’images par jour : identifiant du compte et jeton d’API à coller dans Réglages → IA → Images par l’IA (pas à pas indiqué). L’image, carrée, est recadrée au format choisi.

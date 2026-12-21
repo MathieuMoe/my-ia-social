@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.15.0
+Stable tag: 2.15.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,6 +74,10 @@ Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistr�
 * Images par l'IA (si vous les utilisez) : la description de l'image (et, si vous le demandez, la photo de départ) est envoyée au fournisseur choisi avec votre clé : Google Gemini (generativelanguage.googleapis.com — conditions : https://ai.google.dev/gemini-api/terms), OpenAI (api.openai.com — https://openai.com/policies) ou OpenRouter (openrouter.ai — https://openrouter.ai/terms), ou Cloudflare Workers AI (api.cloudflare.com — https://www.cloudflare.com/terms/ ; modèle FLUX.1 schnell de Black Forest Labs). L'image renvoyée est enregistrée dans votre médiathèque.
 
 == Changelog ==
+
+= 2.15.1 =
+* Images par l'IA : quand plusieurs IA ont été essayées sans succès, le message donne la raison de chacune (Cloudflare en premier), au lieu de la seule première erreur.
+* Une IA d'images sans crédit ou sans facturation (OpenAI « no credits », Gemini gratuit…) passe en dernier pendant 12 heures : les images suivantes sont créées tout de suite par une autre (Cloudflare gratuit, par exemple).
 
 = 2.15.0 =
 * Images par l'IA gratuites : nouveau fournisseur Cloudflare Workers AI (FLUX.1 schnell). Un compte Cloudflare gratuit, sans carte bancaire, donne environ une centaine d'images par jour : identifiant du compte et jeton d'API à coller dans Réglages → IA → Images par l'IA (pas à pas indiqué). L'image, carrée, est recadrée au format choisi.

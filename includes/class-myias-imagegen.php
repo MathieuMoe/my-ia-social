@@ -101,9 +101,16 @@ class MYIAS_Imagegen {
 				$out[] = $id;
 			}
 		}
-		// Gemini sans facturation (refus constaté) : passé en dernier pendant 12 h, pour ne pas attendre son refus à chaque image.
-		if ( 'auto' === $choice && get_transient( 'myias_img_nobilling_gemini' ) && in_array( 'gemini', $out, true ) && count( $out ) > 1 ) {
-			$out = array_merge( array_values( array_diff( $out, array( 'gemini' ) ) ), array( 'gemini' ) );
+		// Fournisseur sans crédit ou sans facturation (refus constaté) : passé en dernier pendant 12 h,
+		// pour ne pas attendre son refus à chaque image.
+		if ( 'auto' === $choice && count( $out ) > 1 ) {
+			$late = array();
+			foreach ( $out as $id ) {
+				if ( get_transient( 'myias_img_nobilling_' . $id ) ) {
+					$late[] = $id;
+				}
+			}
+			$out = array_merge( array_values( array_diff( $out, $late ) ), $late );
 		}
 		if ( 'auto' !== $choice && isset( $all[ $choice ] ) ) {
 			// Un fournisseur choisi explicitement : lui seul (pas de dépense surprise chez un autre).
@@ -231,7 +238,7 @@ class MYIAS_Imagegen {
 		$notext = ! isset( $a['notext'] ) || ! empty( $a['notext'] );
 		$ref    = self::reference( (int) ( $a['ref'] ?? 0 ) );
 		$all    = self::providers();
-		$first  = null;
+		$errors = array();
 		foreach ( $av as $pid ) {
 			$use_ref = $ref && $all[ $pid ]['ref'] ? $ref : null;
 			$full    = self::build_prompt( $prompt, $style, $notext, (bool) $use_ref );
@@ -256,17 +263,34 @@ class MYIAS_Imagegen {
 				}
 				// Offre gratuite de Gemini : aucune image (quota « limit: 0 ») → message clair.
 				if ( 'gemini' === $pid && preg_match( '/limit:\s*0\b|free.?tier/i', $r->get_error_message() ) ) {
-					set_transient( 'myias_img_nobilling_gemini', 1, 12 * HOUR_IN_SECONDS );
 					$r = new WP_Error( 'myias_plan', 'Google Gemini : la création d’images demande un compte Google AI Studio avec facturation activée (l’offre gratuite ne crée pas d’images, quelques centimes par image ensuite). Activez la facturation sur aistudio.google.com, ou reliez Cloudflare Workers AI (gratuit) dans Réglages → IA → Images par l’IA.' );
 				}
-				$first = $first ? $first : $r;
+				// Plus de crédit ou facturation absente : ce fournisseur passe en dernier pendant 12 h.
+				if ( 'myias_plan' === $r->get_error_code() ) {
+					set_transient( 'myias_img_nobilling_' . $pid, 1, 12 * HOUR_IN_SECONDS );
+				}
+				$errors[ $pid ] = $r;
 				// Modèle retiré ou inconnu : on essaie le suivant ; autre erreur : fournisseur suivant.
 				if ( 'myias_model' !== $r->get_error_code() ) {
 					break;
 				}
 			}
 		}
-		return $first ? $first : new WP_Error( 'myias', 'L’image n’a pas pu être créée.' );
+		if ( ! $errors ) {
+			return new WP_Error( 'myias', 'L’image n’a pas pu être créée.' );
+		}
+		if ( 1 === count( $errors ) ) {
+			return reset( $errors );
+		}
+		// Plusieurs IA essayées : la raison de chacune (la gratuite d'abord, c'est souvent celle qu'on veut faire marcher).
+		uksort( $errors, function ( $a, $b ) {
+			return ( 'cloudflare' === $b ) - ( 'cloudflare' === $a );
+		} );
+		$parts = array();
+		foreach ( $errors as $e ) {
+			$parts[] = $e->get_error_message();
+		}
+		return new WP_Error( reset( $errors )->get_error_code(), 'Aucune IA n’a pu créer l’image. ' . implode( ' — ', $parts ) );
 	}
 
 	/** Modèle choisi dans les réglages, puis les modèles de secours. */
@@ -377,7 +401,7 @@ class MYIAS_Imagegen {
 				array(
 					'timeout' => 90,
 					'headers' => array( 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $key ),
-					'body'    => wp_json_encode( array( 'prompt' => mb_substr( $prompt, 0, 2000 ), 'steps' => 6, 'seed' => wp_rand( 1, 2147483646 ) ) ),
+					'body'    => wp_json_encode( array( 'prompt' => mb_substr( $prompt, 0, 2000 ), 'steps' => 6, 'seed' => wp_rand( 1, 999999999 ) ) ),
 				)
 			);
 			if ( is_wp_error( $res ) ) {
