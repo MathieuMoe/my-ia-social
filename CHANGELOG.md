@@ -1,5 +1,9 @@
 # Journal des versions — MyIASocial
 
+## 2.13.1 — 21 décembre 2026
+
+- Connexion Google : les messages d’aide ne parlent plus d’une application « en cours de validation » — Google a validé MyIASocial pour YouTube et Google Analytics.
+
 ## 2.13.0 — 19 décembre 2026
 
 - Visibilité IA (Pro) : les questions où aucune IA ne cite votre marque au dernier test partent dans la Vue d’ensemble MAM-COM, avec les noms recommandés à votre place ; My IAssistant propose d’en faire une page.

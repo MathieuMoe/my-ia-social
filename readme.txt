@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.13.0
+Stable tag: 2.13.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,6 +72,9 @@ Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistr�
 * MAM-COM IA (licences.mam-com.com/v1), si elle est cochée dans les IA : les messages envoyés à l’IA, l’adresse du site et la clé de licence (ou un jeton propre au site). Les messages sont relayés au fournisseur d’IA de MAM-COM le temps de la réponse, sans être conservés ; seul un compteur de demandes par jour est gardé.
 
 == Changelog ==
+
+= 2.13.1 =
+* Connexion Google : les messages d’aide ne parlent plus d’une application « en cours de validation » — Google a validé MyIASocial pour YouTube et Google Analytics.
 
 = 2.13.0 =
 * Visibilité IA (Pro) : les questions où aucune IA ne cite votre marque au dernier test partent dans la Vue d’ensemble MAM-COM, avec les noms recommandés à votre place ; My IAssistant propose d’en faire une page.
