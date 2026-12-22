@@ -1,5 +1,10 @@
 # Journal des versions — MyIASocial
 
+## 2.15.4 — 22 décembre 2026
+
+- TikTok, règles de partage de contenu : aperçu du média et du texte tels qu’ils partiront ; « Contenu de marque » désactivé quand « Moi uniquement » est choisi (et « Moi uniquement » désactivé pour un contenu de marque), avec la raison au survol ; bouton de publication désactivé tant que le contenu commercial n’est pas précisé (« Votre marque » ou « Contenu de marque ») ; mention de consentement (Confirmation d’utilisation de la musique, Politique relative au contenu de marque) répétée juste au-dessus du bouton.
+- TikTok : l’état de la publication est suivi en tâche de fond jusqu’à la fin du traitement (lien vers la vidéo ou le profil ajouté, ou échec indiqué avec la raison) ; « TikTok traite la publication… » s’affiche dans la liste. Après « Publier maintenant », le message rappelle que TikTok peut mettre quelques minutes.
+
 ## 2.15.3 — 21 décembre 2026
 
 - Correction : en choisissant un article, une page ou un produit dans « Créer une publication », son image n’était plus reprise automatiquement (depuis 2.14.1).

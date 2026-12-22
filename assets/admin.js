@@ -143,7 +143,7 @@
     $('#myias-media-list').addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) { return; }
-      if (b.dataset.v) { state.video = 0; state.videoSec = 0; } else { state.images.splice(+b.dataset.i, 1); }
+      if (b.dataset.v) { state.video = 0; state.videoSec = 0; state.videoUrl = ''; } else { state.images.splice(+b.dataset.i, 1); }
       renderMedia(); refreshWarnings(); ttRefresh();
     });
     $('#myias-media').addEventListener('click', function () {
@@ -153,7 +153,7 @@
         renderMedia(); refreshWarnings();
       });
     });
-    $('#myias-video').addEventListener('click', function () { pickMedia(false, 'video', function (sel) { state.video = sel[0].id; state.videoSec = secs(sel[0].fileLength); renderMedia(); refreshWarnings(); ttRefresh(); }); });
+    $('#myias-video').addEventListener('click', function () { pickMedia(false, 'video', function (sel) { state.video = sel[0].id; state.videoUrl = sel[0].url || ''; state.videoSec = secs(sel[0].fileLength); renderMedia(); refreshWarnings(); ttRefresh(); }); });
     function secs(t) { if (!t) { return 0; } return String(t).split(':').reduce(function (a, x) { return a * 60 + (+x || 0); }, 0); }
 
     var when = $('#myias-when');
@@ -176,7 +176,7 @@
     function renderVariants(vars) {
       var keys = Object.keys(vars);
       $('#myias-variants').innerHTML = keys.length ? keys.map(function (k) { return variantCard(k, vars[k]); }).join('') : '<p class="myias-empty">Aucun réseau choisi.</p>';
-      $$('.myias-variant textarea', root).forEach(function (t) { t.addEventListener('input', refreshWarnings); });
+      $$('.myias-variant textarea', root).forEach(function (t) { t.addEventListener('input', function () { refreshWarnings(); ttPrev(); }); });
       refreshWarnings();
       ttLoad();
     }
@@ -213,6 +213,7 @@
         '<label class="myias-check"><input type="checkbox" class="myias-tt-commercial"' + (o.own_brand || o.branded ? ' checked' : '') + '><span>Divulguer un contenu commercial <small>(promotion d’une marque, d’un produit ou d’un service)</small></span></label>' +
         '<div class="myias-tt-com"' + (o.own_brand || o.branded ? '' : ' hidden') + '><label class="myias-check"><input type="checkbox" class="myias-tt-own"' + (o.own_brand ? ' checked' : '') + '><span><b>Votre marque</b> — vous faites la promotion de vous-même ou de votre entreprise</span></label>' +
         '<label class="myias-check"><input type="checkbox" class="myias-tt-branded"' + (o.branded ? ' checked' : '') + '><span><b>Contenu de marque</b> — vous faites la promotion d’une autre marque ou d’un tiers</span></label><p class="myias-tt-label"></p></div>' +
+        '<div class="myias-tt-prev"><b>Aperçu de la publication TikTok</b><div class="myias-tt-prev-in"></div></div>' +
         '<p class="myias-tt-consent"></p></div><p class="myias-tt-warn is-bad"></p>' +
         '<p class="myias-muted myias-tt-after"></p>';
       ttRefresh();
@@ -234,15 +235,51 @@
       $('.myias-tt-direct', box).hidden = draft;
       $('.myias-tt-after', box).textContent = draft ? 'TikTok vous enverra une notification : ouvrez l’application TikTok pour retrouver le brouillon, choisir la musique et la confidentialité, puis publier.' : 'Après la publication, TikTok peut mettre quelques minutes à traiter le contenu avant qu’il apparaisse sur le profil.';
       $('.myias-tt-com', box).hidden = !com;
-      var priv = $('option[value="SELF_ONLY"]', sel);
+      var priv = $('option[value="SELF_ONLY"]', sel), brNo = 'La visibilité d’un contenu de marque ne peut pas être privée.';
       if (priv) {
         priv.disabled = o.branded;
+        priv.title = o.branded ? brNo : '';
         priv.textContent = o.branded ? 'Moi uniquement (impossible pour un contenu de marque)' : 'Moi uniquement (privé)';
         if (o.branded && sel.value === 'SELF_ONLY') { sel.value = ''; }
       }
+      // « Moi uniquement » choisi : « Contenu de marque » est désactivé, avec la raison (règles TikTok).
+      var br = $('.myias-tt-branded', box), brWrap = br && br.closest('label');
+      if (br) {
+        var selfOnly = sel.value === 'SELF_ONLY';
+        br.disabled = selfOnly;
+        if (selfOnly) { br.checked = false; }
+        brWrap.classList.toggle('is-off', selfOnly);
+        brWrap.title = selfOnly ? brNo : '';
+        o = ttRead();
+      }
+      $('.myias-tt-brnote', box) || $('.myias-tt-com', box).insertAdjacentHTML('beforeend', '<p class="myias-muted myias-tt-brnote"></p>');
+      $('.myias-tt-brnote', box).textContent = br && br.disabled ? brNo + ' Choisissez une autre visibilité pour le déclarer.' : '';
       $('.myias-tt-label', box).textContent = o.branded ? 'Votre publication sera libellée « Partenariat rémunéré ».' : (o.own_brand ? 'Votre publication sera libellée « Contenu promotionnel ».' : '');
       $('.myias-tt-consent', box).innerHTML = 'En publiant, vous acceptez ' + (o.branded ? 'la <a href="https://www.tiktok.com/legal/page/global/bc-policy/fr" target="_blank" rel="noopener">Politique relative au contenu de marque</a> et ' : '') + 'la <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/fr" target="_blank" rel="noopener">Confirmation d’utilisation de la musique</a> de TikTok.';
       $('.myias-tt-warn', box).textContent = ttProblem() || '';
+      var bar = $('.myias-tt-consent-bar', root);
+      if (bar) { bar.hidden = draft; bar.innerHTML = draft ? '' : 'TikTok : ' + $('.myias-tt-consent', box).innerHTML; }
+      ttPrev();
+      ttGate();
+    }
+    /* Aperçu : média et texte exactement tels qu'ils partiront sur TikTok. */
+    function ttPrev() {
+      var box = $('.myias-tt', root), out = box && $('.myias-tt-prev-in', box);
+      if (!out) { return; }
+      var ta = $('.myias-variant[data-net="tiktok"] textarea', root), txt = ta ? ta.value : '';
+      var media = state.video ? (state.videoUrl ? '<video src="' + esc(state.videoUrl) + '" controls muted playsinline preload="metadata"></video>' : '<span class="myias-thumb is-video">▶ vidéo</span>')
+        : state.images.slice(0, 4).map(function (m) { return '<img src="' + esc(m.url) + '" alt="">'; }).join('');
+      out.innerHTML = (media ? '<div class="myias-tt-prev-media">' + media + '</div>' : '<p class="myias-muted">Aucune image ni vidéo choisie.</p>') + '<p class="myias-tt-prev-text">' + esc(txt) + '</p>';
+    }
+    /* Contenu commercial activé sans choix : le bouton reste désactivé (règles TikTok). */
+    function ttGate() {
+      var btn = $('#myias-save'), barEl = $('.myias-save-bar', root), box = $('.myias-tt', root), o = box && tt.creator ? ttRead() : null;
+      var bad = !!(o && o.mode !== 'draft' && $('.myias-tt-commercial', box).checked && !o.own_brand && !o.branded);
+      var why = 'Vous devez indiquer si votre contenu fait la promotion de vous-même, d’un tiers, ou des deux.';
+      if (btn) { btn.disabled = bad; btn.title = bad ? why : ''; }
+      if (barEl) { barEl.title = bad ? why : ''; }
+      var bar = $('.myias-tt-consent-bar', root);
+      if (bar && !box) { bar.hidden = true; bar.innerHTML = ''; }
     }
     function ttProblem() {
       var o = ttRead();
@@ -295,7 +332,7 @@
     $('#myias-variants').addEventListener('click', function (e) {
       var card = e.target.closest('.myias-variant');
       if (!card) { return; }
-      if (e.target.closest('.myias-vremove')) { card.remove(); return; }
+      if (e.target.closest('.myias-vremove')) { card.remove(); ttGate(); return; }
       if (e.target.closest('.myias-rw-toggle')) { var m = $('.myias-rw-menu', card); m.hidden = !m.hidden; return; }
       if (e.target.closest('.myias-seo-go')) {
         var ta0 = $('textarea', card), out = $('.myias-seo-out', card), go = e.target.closest('.myias-seo-go');
@@ -417,7 +454,8 @@
         busy(btn, false);
         if (!r.ok) { msg($('.myias-save-msg', root), r.message, true); return; }
         if (r.errors && r.errors.length) { msg($('.myias-save-msg', root), 'Problème : ' + r.errors.join(' ; '), true); return; }
-        msg($('.myias-save-msg', root), ({ queue: 'Ajouté à la file ✓', now: 'Publié ✓', draft: 'Brouillon enregistré ✓' })[w] || 'Programmé ✓');
+        var ttNote = texts.tiktok !== undefined && ttOpts && ttOpts.mode !== 'draft' ? ' — TikTok peut mettre quelques minutes à traiter la publication avant qu’elle apparaisse sur le profil (état suivi dans « Publications »).' : '';
+        msg($('.myias-save-msg', root), (({ queue: 'Ajouté à la file ✓', now: 'Publié ✓', draft: 'Brouillon enregistré ✓' })[w] || 'Programmé ✓') + ttNote);
         setTimeout(function () { window.location.href = C.urls.calendar; }, 900);
       });
     });

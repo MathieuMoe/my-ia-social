@@ -273,23 +273,19 @@ class MYIAS_Net_Tiktok extends MYIAS_Network {
 			}
 		}
 		$pid = (string) ( $r['json']['data']['publish_id'] ?? '' );
-		// Le numéro définitif de la publication arrive après traitement.
+		// Le numéro définitif de la publication arrive après traitement : on suit son état ici,
+		// puis toutes les minutes en tâche de fond (myias_tiktok_status) tant que TikTok traite.
 		for ( $i = 0; $i < 8 && $pid; $i++ ) {
 			sleep( 3 );
-			$s = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/status/fetch/', array( 'publish_id' => $pid ), $auth );
-			if ( is_wp_error( $s ) ) {
+			$st = $this->status( $account, $pid );
+			if ( is_wp_error( $st ) ) {
 				break;
 			}
-			$st = (string) ( $s['json']['data']['status'] ?? '' );
-			if ( 'FAILED' === $st ) {
-				return new WP_Error( 'myias_api', 'TikTok : ' . (string) ( $s['json']['data']['fail_reason'] ?? 'publication refusée' ) );
+			if ( 'failed' === $st['state'] ) {
+				return new WP_Error( 'myias_api', $st['message'] );
 			}
-			if ( 'PUBLISH_COMPLETE' === $st ) {
-				$ids = (array) ( $s['json']['data']['publicaly_available_post_id'] ?? array() );
-				if ( $ids ) {
-					return array( 'remote_id' => (string) $ids[0], 'url' => 'https://www.tiktok.com/@' . rawurlencode( (string) ( $account['data']['username'] ?? '' ) ) . '/video/' . $ids[0] );
-				}
-				break;
+			if ( 'done' === $st['state'] ) {
+				return array( 'remote_id' => $st['remote_id'], 'url' => $st['url'] );
 			}
 		}
 		return array( 'remote_id' => 'publish:' . $pid, 'url' => '' );
@@ -353,8 +349,67 @@ class MYIAS_Net_Tiktok extends MYIAS_Network {
 		return array( 'remote_id' => 'draft:' . $pid, 'url' => '' );
 	}
 
+	/**
+	 * État d'une publication envoyée (règles TikTok : l'utilisateur doit pouvoir suivre son état).
+	 * Renvoie state = done (remote_id, url), failed (message) ou wait.
+	 */
+	public function status( array $account, $pid ) {
+		$s = $this->http( 'POST', 'https://open.tiktokapis.com/v2/post/publish/status/fetch/', array( 'publish_id' => (string) $pid ), array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
+		if ( is_wp_error( $s ) ) {
+			return $s;
+		}
+		$d  = (array) ( $s['json']['data'] ?? array() );
+		$st = (string) ( $d['status'] ?? '' );
+		if ( 'FAILED' === $st ) {
+			return array( 'state' => 'failed', 'message' => 'TikTok : ' . (string) ( $d['fail_reason'] ?? 'publication refusée' ) );
+		}
+		if ( 'PUBLISH_COMPLETE' === $st ) {
+			$user = rawurlencode( (string) ( $account['data']['username'] ?? '' ) );
+			$ids  = (array) ( $d['publicaly_available_post_id'] ?? array() );
+			if ( $ids ) {
+				return array( 'state' => 'done', 'remote_id' => (string) $ids[0], 'url' => 'https://www.tiktok.com/@' . $user . '/video/' . $ids[0] );
+			}
+			// Publication privée (« Moi uniquement ») : TikTok ne donne pas de numéro public.
+			return array( 'state' => 'done', 'remote_id' => 'private:' . $pid, 'url' => $user ? 'https://www.tiktok.com/@' . $user : '' );
+		}
+		return array( 'state' => 'wait' );
+	}
+
+	/** Après l'envoi : suivi de l'état en tâche de fond si TikTok n'avait pas fini de traiter. */
+	public static function on_published( $id, $r ) {
+		if ( 0 === strpos( (string) ( $r['remote_id'] ?? '' ), 'publish:' ) ) {
+			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, 'myias_tiktok_status', array( (int) $id, 1 ) );
+		}
+	}
+
+	/** Relève l'état d'une publication TikTok en cours de traitement (12 essais, de 1 à 10 min d'écart). */
+	public static function check_status( $id, $try = 1 ) {
+		$p = MYIAS_Posts::get( (int) $id );
+		if ( ! $p || 'tiktok' !== $p['network'] || 0 !== strpos( (string) $p['remote_id'], 'publish:' ) ) {
+			return;
+		}
+		$net = MYIAS_Networks::get( 'tiktok' );
+		$acc = MYIAS_Accounts::ready( $p['account_id'] );
+		if ( ! $net || is_wp_error( $acc ) ) {
+			return;
+		}
+		$st = $net->status( $acc, substr( (string) $p['remote_id'], 8 ) );
+		if ( ! is_wp_error( $st ) && 'done' === $st['state'] ) {
+			MYIAS_DB::update( 'posts', array( 'remote_id' => $st['remote_id'], 'remote_url' => esc_url_raw( $st['url'] ), 'error' => '', 'updated_at' => MYIAS_DB::now() ), (int) $id );
+			return;
+		}
+		if ( ! is_wp_error( $st ) && 'failed' === $st['state'] ) {
+			MYIAS_DB::update( 'posts', array( 'status' => 'failed', 'error' => mb_substr( $st['message'], 0, 1000 ), 'updated_at' => MYIAS_DB::now() ), (int) $id );
+			return;
+		}
+		$try = (int) $try;
+		if ( $try < 12 ) {
+			wp_schedule_single_event( time() + min( 10, $try ) * MINUTE_IN_SECONDS, 'myias_tiktok_status', array( (int) $id, $try + 1 ) );
+		}
+	}
+
 	public function metrics( array $account, $remote_id ) {
-		if ( 0 === strpos( (string) $remote_id, 'publish:' ) || 0 === strpos( (string) $remote_id, 'draft:' ) ) {
+		if ( 0 === strpos( (string) $remote_id, 'publish:' ) || 0 === strpos( (string) $remote_id, 'draft:' ) || 0 === strpos( (string) $remote_id, 'private:' ) ) {
 			return array();
 		}
 		$r = $this->http( 'POST', 'https://open.tiktokapis.com/v2/video/query/?fields=id,view_count,like_count,comment_count,share_count', array( 'filters' => array( 'video_ids' => array( (string) $remote_id ) ) ), array( 'Authorization' => 'Bearer ' . $account['tokens']['access_token'] ) );
@@ -370,3 +425,6 @@ class MYIAS_Net_Tiktok extends MYIAS_Network {
 		return is_wp_error( $r ) || ! isset( $r['json']['data']['user']['follower_count'] ) ? -1 : (int) $r['json']['data']['user']['follower_count'];
 	}
 }
+
+add_action( 'myias_published', array( 'MYIAS_Net_Tiktok', 'on_published' ), 10, 2 );
+add_action( 'myias_tiktok_status', array( 'MYIAS_Net_Tiktok', 'check_status' ), 10, 2 );

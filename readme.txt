@@ -4,7 +4,7 @@ Tags: réseaux sociaux, social media, ia, marketing, planification
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.15.3
+Stable tag: 2.15.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,6 +74,10 @@ Les clics sont comptés avec une empreinte anonyme (aucune adresse IP enregistr�
 * Images par l'IA (si vous les utilisez) : la description de l'image (et, si vous le demandez, la photo de départ) est envoyée au fournisseur choisi avec votre clé : Google Gemini (generativelanguage.googleapis.com — conditions : https://ai.google.dev/gemini-api/terms), OpenAI (api.openai.com — https://openai.com/policies) ou OpenRouter (openrouter.ai — https://openrouter.ai/terms), ou Cloudflare Workers AI (api.cloudflare.com — https://www.cloudflare.com/terms/ ; modèle FLUX.1 schnell de Black Forest Labs). L'image renvoyée est enregistrée dans votre médiathèque.
 
 == Changelog ==
+
+= 2.15.4 =
+* TikTok (règles de partage de contenu) : aperçu du média et du texte avant l'envoi, « Contenu de marque » désactivé quand « Moi uniquement » est choisi (et inversement) avec la raison, bouton de publication désactivé tant que le contenu commercial n'est pas précisé, mention de consentement répétée au-dessus du bouton.
+* TikTok : l'état de la publication est suivi en tâche de fond jusqu'à la fin du traitement (lien ajouté, ou échec indiqué) ; « TikTok traite la publication… » dans la liste des publications.
 
 = 2.15.3 =
 * Correction : en choisissant un article, une page ou un produit dans « Créer une publication », son image n'était plus reprise automatiquement (depuis 2.14.1).

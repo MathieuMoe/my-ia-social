@@ -596,7 +596,7 @@ class MYIAS_Admin {
 			echo '<option value="' . (int) $c['id'] . '"' . selected( $camp, (int) $c['id'], false ) . '>' . esc_html( $c['name'] ) . '</option>';
 		}
 		echo '</select></label><label>Temps passé (minutes)<input type="number" id="myias-cost" min="0" value="10"></label><label>Budget publicitaire<input type="number" id="myias-ad" min="0" step="0.01" value="0"></label></div><label class="myias-check"><input type="checkbox" id="myias-recycle" checked> Contenu intemporel : republier plus tard s’il a bien marché' . ( MYIAS_Plan::can( 'recycle' ) ? '' : ' (Pro)' ) . '</label></details>';
-		echo '<div class="myias-save-bar"><button type="button" class="button button-primary button-hero" id="myias-save">Programmer</button><span class="myias-save-msg"></span></div></div></section></div>';
+		echo '<p class="myias-tt-consent-bar" hidden></p><div class="myias-save-bar"><button type="button" class="button button-primary button-hero" id="myias-save">Programmer</button><span class="myias-save-msg"></span></div></div></section></div>';
 	}
 
 	/** Panneau « Créer l'image avec l'IA » de l'écran Créer (rempli par admin.js). */
@@ -672,7 +672,7 @@ class MYIAS_Admin {
 				$img = '<img src="' . esc_url( is_numeric( $im ) ? (string) wp_get_attachment_image_url( (int) $im, 'thumbnail' ) : $im ) . '" alt="">';
 			}
 			echo '<tr data-id="' . (int) $p['id'] . '"><td>' . MYIAS_Networks::badge( $p['network'], 26 ) . '</td><td class="myias-post-cell">' . $img . '<div>' . esc_html( wp_trim_words( $p['content'], 22 ) ) . ( $p['error'] ? '<br><small class="myias-err">' . esc_html( $p['error'] ) . '</small>' : '' ) . '</div></td>'; // phpcs:ignore WordPress.Security.EscapeOutput
-			echo '<td>' . esc_html( $when ? MYIAS_Posts::utc_to_local( $when, 'j M H:i' ) : '—' ) . '</td><td><span class="myias-st is-' . esc_attr( $p['status'] ) . '">' . esc_html( MYIAS_Posts::status_label( $p['status'] ) ) . '</span></td>';
+			echo '<td>' . esc_html( $when ? MYIAS_Posts::utc_to_local( $when, 'j M H:i' ) : '—' ) . '</td><td><span class="myias-st is-' . esc_attr( $p['status'] ) . '">' . esc_html( MYIAS_Posts::status_label( $p['status'] ) ) . '</span>' . ( 'published' === $p['status'] && 0 === strpos( (string) $p['remote_id'], 'publish:' ) ? '<br><small class="myias-muted">TikTok traite la publication…</small>' : '' ) . '</td>';
 			echo '<td>' . esc_html( $k['audience'] ? number_format_i18n( $k['audience'] ) : '—' ) . '</td><td>' . esc_html( $k['engagement'] ? number_format_i18n( $k['engagement'] ) : '—' ) . '</td><td>' . esc_html( number_format_i18n( $k['clicks'] ) ) . '</td><td>' . esc_html( $k['orders'] ? $k['orders'] . ' · ' . self::money( $k['revenue'] ) : ( $k['leads'] ? $k['leads'] . ' contact(s)' : '—' ) ) . '</td><td>' . ( $p['score'] >= 0 ? '<span class="myias-score">' . (int) $p['score'] . '</span>' : '—' ) . '</td>';
 			echo '<td class="myias-row-actions">';
 			if ( $p['remote_url'] ) {
